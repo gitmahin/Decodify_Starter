@@ -20,7 +20,7 @@ export class Walker extends Enemy {
     scene.groups.enemies.add(this);
   }
 
-  protected tick(_time: number, _delta: number): void {
+  protected tick(time: number, _delta: number): void {
     if (this.body.blocked.left) this.dir = 1;
     if (this.body.blocked.right) this.dir = -1;
 
@@ -34,5 +34,11 @@ export class Walker extends Enemy {
 
     this.setVelocityX(this.dir * this.speed);
     this.setFlipX(this.dir > 0);
+
+    // Lob a snowball when facing/near the player
+    const player = (this.scene as GameScene).player;
+    if (player && Math.sign(player.x - this.x) === this.dir) {
+      this.tryFireAtPlayer(time, 'snowball', 280, 80, 2400, -4);
+    }
   }
 }

@@ -98,7 +98,7 @@ registerEntity('npc.byte', (scene, spec) => {
     name: String(spec.name ?? 'Byte'),
     lines: Array.isArray(spec.lines)
       ? spec.lines.map(String)
-      : ['Press SHIFT or X to dash mid-air!', 'You can wall-jump off vertical shafts too.'],
+      : ['Press SHIFT to dash mid-air, E to slash, R to parry!', 'You can wall-jump off vertical shafts too.'],
   }).setTint(0x7ef2d0);
 });
 

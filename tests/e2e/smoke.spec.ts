@@ -133,7 +133,7 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('U unlocks all 6 stages and Digit6 enters boss level 2-3', async ({ page }) => {
+test('U unlocks all 3 stages and Digit3 enters boss level 1-3', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
 
@@ -146,32 +146,9 @@ test('U unlocks all 6 stages and Digit6 enters boss level 2-3', async ({ page })
     const save = JSON.parse(localStorage.getItem('decodify.save.v1') ?? 'null');
     return save?.unlocked ?? [];
   });
-  expect(unlocked).toEqual(expect.arrayContaining(['1-1', '1-2', '1-3', '2-1', '2-2', '2-3']));
+  expect(unlocked).toEqual(expect.arrayContaining(['1-1', '1-2', '1-3']));
 
-  await page.keyboard.press('Digit6');
-  await page.waitForFunction(
-    () => {
-      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
-      const scene = game.scene.getScene('Game');
-      return game.scene.isActive('Game') && scene?.levelDef?.id === '2-3';
-    },
-    null,
-    { timeout: 8000 },
-  );
-
-  expect(errors, errors.join('\n')).toEqual([]);
-});
-
-test('phase switch stays open without toggling while standing on it', async ({ page }) => {
-  const errors = collectErrors(page);
-  await bootToTitle(page);
-
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(300);
-  await page.keyboard.press('KeyU');
-  await page.waitForTimeout(300);
   await page.keyboard.press('Digit3');
-
   await page.waitForFunction(
     () => {
       const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
@@ -182,20 +159,5 @@ test('phase switch stays open without toggling while standing on it', async ({ p
     { timeout: 8000 },
   );
 
-  const state = await page.evaluate(async () => {
-    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
-    const scene = game.scene.getScene('Game');
-    const sw = scene.groups.switches.getChildren()[0];
-    const gate = scene.groups.gates.getChildren()[0];
-    scene.player.body.reset(sw.x, sw.y - 4);
-    await new Promise((r) => setTimeout(r, 900));
-    return {
-      switchActive: sw.isActive,
-      gateEnabled: gate.body.enable,
-    };
-  });
-
-  expect(state.switchActive).toBe(true);
-  expect(state.gateEnabled).toBe(false);
   expect(errors, errors.join('\n')).toEqual([]);
 });

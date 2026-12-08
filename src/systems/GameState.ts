@@ -1,3 +1,4 @@
+import { BOSS_DEFAULT_NAME, BOSS_PARRY_PIPS } from '@/config/constants';
 import { SETTINGS_KEY } from '@/config/game';
 import { bus } from '@/core/EventBus';
 
@@ -66,17 +67,35 @@ class GameState {
 
   /** Elapsed gameplay time in the current level (ms). */
   levelElapsedMs = 0;
-  /** Deaths on the current level (used by adaptive AI hints). */
+  /** Deaths on the current level (used by adaptive AI hints and Result screen). */
   deathsOnLevel = 0;
+  /** Enemies defeated on the current level (used by Result screen). */
+  kills = 0;
+  /** Successful parries on the current level (exposed for Rime combat hooks). */
+  parryCount = 0;
+  /** Frost Cells collected (mirrors coins if Frost Cell hook isn't driven separately). */
+  frostCells = 0;
+  /** Parry cooldown state for HUD. */
+  parryReady = true;
+  parryCooldownPct = 1;
+  /** Boss state for HUD and Level 3 result screen. */
+  bossActive = false;
+  bossName: string = BOSS_DEFAULT_NAME;
+  bossParries = 0;
+  bossMaxParries: number = BOSS_PARRY_PIPS;
+  bossDefeated = false;
 
   settings: PlayerSettings = loadSettings();
 
   startRun(levelId: string): void {
     this.lives = MAX_LIVES;
     this.coins = 0;
+    this.frostCells = 0;
     this.score = 0;
     this.prisms = 0;
     this.deathsOnLevel = 0;
+    this.kills = 0;
+    this.parryCount = 0;
     this.checkpoint = null;
     this.startLevel(levelId, true);
   }
@@ -86,6 +105,8 @@ class GameState {
     const switchingLevel = this.currentLevelId !== levelId;
     if (switchingLevel) {
       this.deathsOnLevel = 0;
+      this.kills = 0;
+      this.parryCount = 0;
       this.checkpoint = null;
       this.levelElapsedMs = 0;
     } else if (resetCheckpoint) {
@@ -97,6 +118,13 @@ class GameState {
     this.levelPrisms = 0;
     this.combo = 0;
     this.lastComboAt = 0;
+    this.parryReady = true;
+    this.parryCooldownPct = 1;
+    this.bossActive = false;
+    this.bossName = BOSS_DEFAULT_NAME;
+    this.bossParries = 0;
+    this.bossMaxParries = BOSS_PARRY_PIPS;
+    this.bossDefeated = false;
   }
 
   setCheckpoint(levelId: string, x: number, y: number): boolean {
@@ -128,9 +156,56 @@ class GameState {
   addCoin(bonus = 0): number {
     this.coins += 1;
     this.levelCoins += 1;
+    this.frostCells += 1;
     const total = this.addScore(10 + bonus, true);
     bus.emit('coins:changed', { coins: this.coins });
+    bus.emit('cells:changed', { cells: this.frostCells });
     return total;
+  }
+
+  addFrostCell(amount = 1): number {
+    this.frostCells = Math.max(0, this.frostCells + amount);
+    bus.emit('cells:changed', { cells: this.frostCells });
+    return this.frostCells;
+  }
+
+  addKill(): number {
+    this.kills += 1;
+    bus.emit('kills:changed', { kills: this.kills });
+    return this.kills;
+  }
+
+  recordParry(): number {
+    this.parryCount += 1;
+    bus.emit('parry:success', { count: this.parryCount });
+    return this.parryCount;
+  }
+
+  setParryState(ready: boolean, cooldownPct = ready ? 1 : 0): void {
+    this.parryReady = ready;
+    this.parryCooldownPct = Math.max(0, Math.min(1, cooldownPct));
+    bus.emit('parry:changed', { ready: this.parryReady, cooldownPct: this.parryCooldownPct });
+  }
+
+  startBoss(name: string = BOSS_DEFAULT_NAME, maxParries: number = BOSS_PARRY_PIPS): void {
+    this.bossActive = true;
+    this.bossName = name;
+    this.bossParries = 0;
+    this.bossMaxParries = maxParries;
+    this.bossDefeated = false;
+    bus.emit('boss:started', { name, maxParries });
+  }
+
+  recordBossParry(parries?: number, maxParries: number = this.bossMaxParries): void {
+    this.bossActive = true;
+    this.bossMaxParries = maxParries;
+    this.bossParries = Math.min(maxParries, parries ?? this.bossParries + 1);
+    bus.emit('boss:parry', { parries: this.bossParries, maxParries });
+  }
+
+  markBossDefeated(): void {
+    this.bossDefeated = true;
+    this.bossActive = false;
   }
 
   addPrism(points = 100): number {
@@ -192,6 +267,7 @@ class GameState {
   reset(): void {
     this.lives = MAX_LIVES;
     this.coins = 0;
+    this.frostCells = 0;
     this.score = 0;
     this.prisms = 0;
     this.levelCoins = 0;
@@ -201,6 +277,15 @@ class GameState {
     this.checkpoint = null;
     this.levelElapsedMs = 0;
     this.deathsOnLevel = 0;
+    this.kills = 0;
+    this.parryCount = 0;
+    this.parryReady = true;
+    this.parryCooldownPct = 1;
+    this.bossActive = false;
+    this.bossName = BOSS_DEFAULT_NAME;
+    this.bossParries = 0;
+    this.bossMaxParries = BOSS_PARRY_PIPS;
+    this.bossDefeated = false;
     this.currentLevelId = '';
   }
 }

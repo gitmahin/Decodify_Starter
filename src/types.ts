@@ -66,12 +66,20 @@ export interface Theme {
 /** Payloads for the global event bus. Add your own events here. */
 export interface GameEvents {
   'coins:changed': { coins: number };
+  'cells:changed': { cells: number };
   'prisms:changed': { prisms: number; levelPrisms: number };
   'lives:changed': { lives: number };
+  'hp:changed': { hp: number; maxHp: number };
+  'player:damaged': { hp: number; maxHp: number };
   'score:changed': { score: number; combo: number };
   'dash:changed': { ready: boolean };
+  'parry:changed': { ready: boolean; cooldownPct?: number };
+  'parry:success': { count?: number };
+  'kills:changed': { kills: number };
   'checkpoint:activated': { x: number; y: number };
   'phase:toggled': { channel: string; active: boolean };
+  'boss:started': { name: string; maxParries?: number };
+  'boss:parry': { parries: number; maxParries: number };
   'boss:hit': { hp: number; maxHp: number; name: string };
   'boss:defeated': { name: string };
   'ai:status': { online: boolean; label: string };
@@ -100,4 +108,9 @@ export interface RunResult {
   prisms?: number;
   timeMs?: number;
   isNewBest?: boolean;
+  kills?: number;
+  parryCount?: number;
+  frostCells?: number;
+  deaths?: number;
+  bossDefeated?: boolean;
 }

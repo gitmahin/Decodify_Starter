@@ -1,3 +1,5 @@
+import { PIXEL_FONT } from '@/config/constants';
+
 /** Global game configuration. Change these and the whole game follows. */
 
 export const GAME = {
@@ -8,8 +10,8 @@ export const GAME = {
   TILE_SIZE: 32,
   /** Physics steps per second. */
   FPS: 60,
-  FONT: '"Trebuchet MS", system-ui, sans-serif',
-  MONO: 'ui-monospace, "Cascadia Mono", Menlo, monospace',
+  FONT: PIXEL_FONT,
+  MONO: PIXEL_FONT,
 } as const;
 
 /** Draw order. Higher numbers render on top. */

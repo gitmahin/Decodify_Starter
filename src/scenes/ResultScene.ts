@@ -1,23 +1,19 @@
 import Phaser from 'phaser';
+import { LEVEL_COUNT, LEVEL_META, PIXEL_FONT } from '@/config/constants';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { PALETTE, PALETTE_CSS } from '@/config/palette';
 import { audio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
-import { getLevel, nextLevel } from '@/levels/worlds';
+import { getLevel, levelNumber, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
-import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
 import type { RunResult } from '@/types';
 
-function computeGrade(data: RunResult): { grade: string; color: string } {
-  const prisms = data.prisms ?? 0;
-  const secs = (data.timeMs ?? 99999) / 1000;
-  if (prisms >= 3 && data.lives >= 3 && secs <= 45) return { grade: 'S', color: '#00f5d4' };
-  if (prisms >= 2 || (data.lives >= 2 && secs <= 60)) return { grade: 'A', color: '#ffd166' };
-  if (data.lives >= 1) return { grade: 'B', color: '#93c5fd' };
-  return { grade: 'C', color: '#cbd5e1' };
-}
-
-/** End-of-level / game-over screen with Rank Grade and speedrun timer. */
+/**
+ * End-of-level / game-over screen showing kills, parry count, Frost Cells,
+ * clear time, and deaths. Shows Next Level after Levels 1 & 2; ends with
+ * "Winter Knight defeated" + "Back to Title" after Level 3.
+ */
 export class ResultScene extends Phaser.Scene {
   private result!: RunResult;
 
@@ -28,127 +24,131 @@ export class ResultScene extends Phaser.Scene {
   create(data: RunResult): void {
     this.result = data;
     const complete = data.outcome === 'complete';
-    const level = getLevel(data.levelId);
-    const next = nextLevel(data.levelId);
-    const best = save.bestFor(data.levelId);
+    const levelIdx = Math.max(0, levelNumber(data.levelId) - 1);
+    const isFinalLevel = levelIdx >= LEVEL_COUNT - 1 || data.levelId === '1-3';
+    const next = !isFinalLevel ? nextLevel(data.levelId) : undefined;
+    const levelTitle = LEVEL_META[levelIdx]?.name ?? getLevel(data.levelId)?.name ?? data.levelId;
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x0d211b : 0x261219, 0.94)
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, PALETTE.navyDeep, 0.96)
       .setOrigin(0)
       .setDepth(DEPTH.background);
 
+    const panel = this.add
+      .rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, 540, 420, PALETTE.navyDark, 0.95)
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay - 1);
+    panel.setStrokeStyle(2, complete ? PALETTE.cyan : PALETTE.dangerRed, 1);
+
     this.add
-      .text(GAME.WIDTH / 2, 92, complete ? 'SECTOR DECODED' : 'SIGNAL LOST', {
-        fontFamily: GAME.FONT,
-        fontSize: '50px',
-        fontStyle: 'bold',
-        color: complete ? '#b7f0c8' : '#ffb4b4',
-        stroke: '#0b1220',
-        strokeThickness: 8,
+      .text(GAME.WIDTH / 2, 92, complete ? 'STAGE CLEAR' : 'FALLEN', {
+        fontFamily: PIXEL_FONT,
+        fontSize: '32px',
+        color: complete ? PALETTE_CSS.cyan : PALETTE_CSS.dangerRed,
+        stroke: PALETTE_CSS.navyDeep,
+        strokeThickness: 6,
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     this.add
-      .text(GAME.WIDTH / 2, 142, level?.name ?? data.levelId, {
-        fontFamily: GAME.FONT,
-        fontSize: '20px',
-        color: '#eaf3ff',
+      .text(GAME.WIDTH / 2, 134, levelTitle.toUpperCase(), {
+        fontFamily: PIXEL_FONT,
+        fontSize: '16px',
+        color: PALETTE_CSS.white,
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
+
+    if (complete && isFinalLevel && data.bossDefeated) {
+      this.add
+        .text(GAME.WIDTH / 2, 166, 'Winter Knight defeated', {
+          fontFamily: PIXEL_FONT,
+          fontSize: '16px',
+          color: PALETTE_CSS.cyan,
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+    }
 
     const timeStr = data.timeMs !== undefined ? `${(data.timeMs / 1000).toFixed(2)}s` : '--';
-    const lines = complete
-      ? [
-          `Coins collected   ${data.coins}`,
-          `Prisms found      ◈ ${data.prisms ?? 0}`,
-          `Score             ${data.score}`,
-          `Clear time        ${timeStr}`,
-          `Lives remaining   ${data.lives}`,
-        ]
-      : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
+    const kills = data.kills ?? gameState.kills;
+    const parries = data.parryCount ?? gameState.parryCount;
+    const cells = data.frostCells ?? data.coins ?? gameState.frostCells;
+    const deaths = data.deaths ?? gameState.deathsOnLevel;
+
+    const rows = [
+      `KILLS          ${kills}`,
+      `PARRY COUNT    ${parries}`,
+      `FROST CELLS    ${cells}`,
+      `TIME           ${timeStr}`,
+      `DEATHS         ${deaths}`,
+    ];
 
     this.add
-      .text(complete ? GAME.WIDTH / 2 - 48 : GAME.WIDTH / 2, 192, lines.join('\n'), {
-        fontFamily: GAME.MONO,
+      .text(GAME.WIDTH / 2, 200, rows.join('\n'), {
+        fontFamily: PIXEL_FONT,
         fontSize: '16px',
-        color: '#dbe7ff',
-        align: complete ? 'left' : 'center',
-        lineSpacing: 7,
+        color: PALETTE_CSS.white,
+        align: 'left',
+        lineSpacing: 12,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
 
-    if (complete) {
-      const { grade, color } = computeGrade(data);
-      this.add
-        .text(GAME.WIDTH / 2 + 150, 240, grade, {
-          fontFamily: GAME.FONT,
-          fontSize: '72px',
-          fontStyle: 'bold',
-          color,
-          stroke: '#0b1220',
-          strokeThickness: 8,
-        })
-        .setOrigin(0.5)
-        .setDepth(DEPTH.overlay);
-
-      this.add
-        .text(GAME.WIDTH / 2 + 150, 286, 'RANK', {
-          fontFamily: GAME.MONO,
-          fontSize: '12px',
-          color: '#9fb4cc',
-        })
-        .setOrigin(0.5)
-        .setDepth(DEPTH.overlay);
-    }
-
-    if (complete && best) {
-      const bestTimeStr = best.bestTimeMs !== undefined ? `  ·  ${(best.bestTimeMs / 1000).toFixed(2)}s` : '';
-      this.add
-        .text(
-          GAME.WIDTH / 2,
-          334,
-          `${data.isNewBest ? '★ NEW BEST!  ' : 'best  '}${best.coins} coins  ·  ◈${best.prisms ?? 0}  ·  ${best.score} pts${bestTimeStr}`,
-          {
-            fontFamily: GAME.MONO,
-            fontSize: '13px',
-            color: data.isNewBest ? '#ffd166' : '#9fb4cc',
-          },
-        )
-        .setOrigin(0.5)
-        .setDepth(DEPTH.overlay);
-    }
-
     if (complete && next) {
-      new Button(this, GAME.WIDTH / 2, 396, `Next: ${next.name}`, {
+      new Button(this, GAME.WIDTH / 2, 376, 'Next Level', {
+        width: 288,
+        height: 44,
+        fontSize: '16px',
         primary: true,
         onClick: () => this.startNext(next.id),
-      });
-      new Button(this, GAME.WIDTH / 2, 454, 'Retry this level', { onClick: () => this.retry() });
+      }).setDepth(DEPTH.overlay);
+
+      new Button(this, GAME.WIDTH / 2, 432, 'Back to Title', {
+        width: 288,
+        height: 44,
+        fontSize: '16px',
+        onClick: () => this.toTitle(),
+      }).setDepth(DEPTH.overlay);
+    } else if (complete) {
+      // Final Level 3: NO "Next Level" button
+      new Button(this, GAME.WIDTH / 2, 396, 'Back to Title', {
+        width: 288,
+        height: 48,
+        fontSize: '16px',
+        primary: true,
+        onClick: () => this.toTitle(),
+      }).setDepth(DEPTH.overlay);
     } else {
-      new Button(
-        this,
-        GAME.WIDTH / 2,
-        396,
-        complete ? 'Back to level select' : 'Try again',
-        {
-          primary: !complete,
-          onClick: () => (complete ? this.toSelect() : this.retry()),
-        },
-      );
-      new Button(this, GAME.WIDTH / 2, 454, 'Level select', { onClick: () => this.toSelect() });
+      new Button(this, GAME.WIDTH / 2, 376, 'Retry', {
+        width: 288,
+        height: 44,
+        fontSize: '16px',
+        primary: true,
+        onClick: () => this.retry(),
+      }).setDepth(DEPTH.overlay);
+
+      new Button(this, GAME.WIDTH / 2, 432, 'Back to Title', {
+        width: 288,
+        height: 44,
+        fontSize: '16px',
+        onClick: () => this.toTitle(),
+      }).setDepth(DEPTH.overlay);
     }
 
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 22,
+        GAME.HEIGHT - 26,
         complete && next
-          ? 'ENTER  next      R  retry      ESC  level select'
-          : 'ENTER / ESC  level select      R  retry',
-        { fontFamily: GAME.MONO, fontSize: '12px', color: '#c9d6e8' },
+          ? 'ENTER NEXT LEVEL   ·   R RETRY   ·   U LEVEL SELECT   ·   ESC TITLE'
+          : 'ENTER CONTINUE   ·   R RETRY   ·   U LEVEL SELECT   ·   ESC TITLE',
+        {
+          fontFamily: PIXEL_FONT,
+          fontSize: '8px',
+          color: PALETTE_CSS.iceBlueLight,
+        },
       )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
@@ -156,10 +156,12 @@ export class ResultScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ENTER', () => {
       audio.play('uiSelect');
       if (complete && next) this.startNext(next.id);
-      else this.toSelect();
+      else if (complete) this.toTitle();
+      else this.retry();
     });
-    this.input.keyboard?.on('keydown-ESC', () => this.toSelect());
     this.input.keyboard?.on('keydown-R', () => this.retry());
+    this.input.keyboard?.on('keydown-U', () => this.toSelect());
+    this.input.keyboard?.on('keydown-ESC', () => this.toTitle());
   }
 
   private startNext(levelId: string): void {
@@ -176,5 +178,11 @@ export class ResultScene extends Phaser.Scene {
     bus.emit('toast', { text: '' });
     gameState.reset();
     this.scene.start(SCENES.LEVEL_SELECT);
+  }
+
+  private toTitle(): void {
+    bus.emit('toast', { text: '' });
+    gameState.reset();
+    this.scene.start(SCENES.TITLE);
   }
 }

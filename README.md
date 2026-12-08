@@ -17,13 +17,13 @@ On Windows PowerShell, use `npm.cmd` if script execution is restricted. Open the
 | :--- | :--- |
 | Move | `A` / `D` or `ArrowLeft` / `ArrowRight` |
 | Jump / Double-Jump / Wall-Jump | `Space`, `W`, `Z`, or `ArrowUp` |
-| Air / Ground Dash | `Shift`, `X`, or `E` |
+| Sword Attack | `E` |
+| Parry / Deflect | `R` |
+| Air / Ground Dash | `Shift` |
 | Drop through one-way platforms | `S` or `ArrowDown` |
-| Pause / Accessibility / Audio | `Esc` or `P` |
-| Restart level (clears checkpoint) | `R` |
+| Pause / Restart / Accessibility | `Esc` or `P` |
 | Toggle Audio Mute | `M` |
 | Request AI / Tactical Hint | `H` |
-| AI Level Forge (Level Select) | `G` |
 | Unlock all levels (Level Select) | `U` |
 | Live Physics Tuning Panel | `~` (backtick) |
 | Erase saved progress (Title screen) | `R` twice |
@@ -71,7 +71,9 @@ On Windows PowerShell, use `npm.cmd` if script execution is restricted. Open the
 
 ### Assets & Credits
 
-All sprites, tiles, backgrounds, and audio are generated procedurally at runtime via Canvas 2D (`src/core/textures.ts`, `src/core/background.ts`) and Web Audio API (`src/core/audio.ts`) — 100% original and license-clear.
+- **Character Inspiration**: **Hooded Assassin by gaurisomesh (itch.io)** (`https://gaurisomesh.itch.io/hooded-assassin`) — free to use for personal and commercial projects per the creator's itch.io page; adapted into a black-and-ice-blue palette with procedural sword/attack/parry/dash overlays in `src/core/textures.ts` and `src/content/player.ts`.
+- **Font**: **Press Start 2P** by CodeMan38 (Google Fonts), licensed under the **SIL Open Font License 1.1 (OFL)**.
+- **Sprites, Backgrounds & Audio**: All game sprites, 3-layer parallax backgrounds (`src/core/BackgroundManager.ts`), HUD icons (`src/ui/HudTextures.ts`), and Web Audio SFX/music (`src/core/audio.ts`) are generated procedurally in code at runtime with zero external image or audio assets.
 
 ## Verification
 

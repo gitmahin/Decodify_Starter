@@ -2,23 +2,38 @@
  * One global input abstraction: keyboard today, touch (and whatever you add)
  * behind the same intents.
  *
- * Game code never asks "is Space down?" — it asks for the *intent*:
- * `input.left`, `input.right`, `input.down`, `input.jumpHeld`,
- * `input.consumeJump()`, `input.consumeDash()`.
+ * Controls:
+ * - Move: A/D or Left/Right
+ * - Jump: Space / W / Z / Up
+ * - Attack: E
+ * - Parry: R
+ * - Dash: Shift
  */
 
 const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 const DOWN_KEYS = ['ArrowDown', 'KeyS'];
 const JUMP_KEYS = ['Space', 'KeyZ', 'KeyW', 'ArrowUp'];
-const DASH_KEYS = ['ShiftLeft', 'ShiftRight', 'KeyX', 'KeyE'];
+const DASH_KEYS = ['ShiftLeft', 'ShiftRight'];
+const ATTACK_KEYS = ['KeyE'];
+const PARRY_KEYS = ['KeyR'];
 
-const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS, ...DASH_KEYS]);
+const CAPTURED = new Set([
+  ...LEFT_KEYS,
+  ...RIGHT_KEYS,
+  ...DOWN_KEYS,
+  ...JUMP_KEYS,
+  ...DASH_KEYS,
+  ...ATTACK_KEYS,
+  ...PARRY_KEYS,
+]);
 
 class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
   private dashQueued = false;
+  private attackQueued = false;
+  private parryQueued = false;
   private touch = { left: false, right: false, jump: false, dash: false };
 
   constructor() {
@@ -35,6 +50,8 @@ class InputManager {
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
       if (DASH_KEYS.includes(event.code)) this.dashQueued = true;
+      if (ATTACK_KEYS.includes(event.code)) this.attackQueued = true;
+      if (PARRY_KEYS.includes(event.code)) this.parryQueued = true;
     }
   };
 
@@ -84,6 +101,20 @@ class InputManager {
     return true;
   }
 
+  /** Returns true exactly once per attack press (E). */
+  consumeAttack(): boolean {
+    if (!this.attackQueued) return false;
+    this.attackQueued = false;
+    return true;
+  }
+
+  /** Returns true exactly once per parry press (R). */
+  consumeParry(): boolean {
+    if (!this.parryQueued) return false;
+    this.parryQueued = false;
+    return true;
+  }
+
   /** Called by on-screen touch buttons. */
   setTouch(action: 'left' | 'right' | 'jump' | 'dash', down: boolean): void {
     this.touch[action] = down;
@@ -95,6 +126,8 @@ class InputManager {
   clearTransient(): void {
     this.jumpQueued = false;
     this.dashQueued = false;
+    this.attackQueued = false;
+    this.parryQueued = false;
   }
 
   destroy(): void {

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PALETTE } from '@/config/palette';
 import { seededRandom } from '@/utils/math';
 
 /**
@@ -27,14 +28,24 @@ export const TEX = {
   phaseGate: 'phase-gate',
   dashPad: 'dash-pad',
   particle: 'particle',
+  sword: 'player-sword',
+  slashArc: 'player-slash-arc',
+  parryRing: 'player-parry-ring',
+  dashPuff: 'player-dash-puff',
+  projKnife: 'proj-knife',
+  projFlare: 'proj-flare',
+  projSnowball: 'proj-snowball',
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
 } as const;
 
-/** The hero sheet is 8 frames of 32×32, laid out left to right. */
+/**
+ * Hooded Assassin sheet: 12 frames of 32×32 laid out left to right:
+ * 0-1 idle | 2-5 walk | 6 jump | 7 fall | 8 hurt | 9-11 death
+ */
 export const HERO_FRAME_SIZE = 32;
-export const HERO_FRAME_COUNT = 8;
+export const HERO_FRAME_COUNT = 12;
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -554,122 +565,274 @@ function drawWarden(ctx: Ctx): void {
 }
 
 function drawHero(ctx: Ctx): void {
-  const ink = '#141923';
-  const body = '#f7a83c';
-  const bodyDark = '#d9842a';
-  const scarf = '#00f5d4';
-  const shoe = '#242936';
+  // Black-and-blue Hooded Assassin palette (ice blue/cyan scarf & trim for dark background readability)
+  const cloak = '#0b101d';
+  const cloakShade = '#060911';
+  const hoodRim = '#5c8ab8';
+  const scarf = '#00e5ff';
+  const scarfShade = '#355c87';
+  const boot = '#141e33';
 
   const drawFrame = (index: number) => {
     const ox = index * HERO_FRAME_SIZE;
     ctx.save();
     ctx.clearRect(ox, 0, 32, 32);
 
-    const isRun = index >= 1 && index <= 4;
-    const phase = isRun ? index - 1 : 0;
-    const bob = isRun && phase % 2 === 1 ? 1 : 0;
-    const hurt = index === 7;
+    // Death frames (9, 10, 11)
+    if (index >= 9) {
+      const stage = index - 9; // 0 = kneeling, 1 = collapsing, 2 = fallen cloak + fading cyan sparks
+      const alpha = stage === 2 ? 0.65 : 1;
+      ctx.globalAlpha = alpha;
 
-    let footA = 26;
-    let footB = 26;
-    let offA = -6;
+      if (stage === 0) {
+        ctx.fillStyle = cloak;
+        rounded(ctx, ox + 7, 13, 17, 15, 5);
+        ctx.fill();
+        ctx.strokeStyle = hoodRim;
+        ctx.lineWidth = 1;
+        rounded(ctx, ox + 7, 13, 17, 15, 5);
+        ctx.stroke();
+        ctx.fillStyle = scarf;
+        ctx.fillRect(ox + 9, 20, 13, 3);
+      } else if (stage === 1) {
+        ctx.fillStyle = cloak;
+        rounded(ctx, ox + 5, 20, 22, 9, 4);
+        ctx.fill();
+        ctx.strokeStyle = hoodRim;
+        ctx.lineWidth = 1;
+        rounded(ctx, ox + 5, 20, 22, 9, 4);
+        ctx.stroke();
+        ctx.fillStyle = scarf;
+        ctx.fillRect(ox + 8, 22, 12, 2);
+      } else {
+        ctx.fillStyle = cloakShade;
+        rounded(ctx, ox + 4, 24, 24, 5, 2);
+        ctx.fill();
+        ctx.fillStyle = scarf;
+        ctx.fillRect(ox + 7, 25, 10, 2);
+        ctx.fillRect(ox + 10, 18, 2, 2);
+        ctx.fillRect(ox + 19, 15, 2, 2);
+        ctx.fillRect(ox + 15, 11, 2, 2);
+      }
+      ctx.restore();
+      return;
+    }
+
+    const isIdle = index <= 1;
+    const isWalk = index >= 2 && index <= 5;
+    const phase = isWalk ? index - 2 : 0;
+    const bob = (isIdle && index === 1) || (isWalk && phase % 2 === 1) ? 1 : 0;
+    const isJump = index === 6;
+    const isFall = index === 7;
+    const isHurt = index === 8;
+
+    let footA = 27;
+    let footB = 27;
+    let offA = -5;
     let offB = 2;
 
-    if (isRun) {
-      const swing = [0, 2, 0, -2][phase] ?? 0;
+    if (isWalk) {
+      const swing = [0, 3, 0, -3][phase] ?? 0;
       const lift = [0, 1, 0, 1][phase] ?? 0;
-      offA = -6 + swing;
+      offA = -5 + swing;
       offB = 2 - swing;
-      footA = 26 - lift;
-      footB = 26 - (1 - lift);
-    } else if (index === 5) {
+      footA = 27 - lift;
+      footB = 27 - (1 - lift);
+    } else if (isJump) {
       footA = 24;
-      footB = 24;
-      offA = -5;
-      offB = 1;
-    } else if (index === 6) {
-      offA = -8;
-      offB = 4;
-    } else if (hurt) {
-      footA = 25;
       footB = 25;
-      offA = -8;
-      offB = 4;
+      offA = -4;
+      offB = 2;
+    } else if (isFall || isHurt) {
+      footA = 26;
+      footB = 26;
+      offA = -7;
+      offB = 3;
     }
 
-    // shoes
-    ctx.fillStyle = shoe;
-    rounded(ctx, ox + 16 + offA, footA, 6, 4, 2);
-    ctx.fill();
-    rounded(ctx, ox + 16 + offB, footB, 6, 4, 2);
-    ctx.fill();
-
-    // flowing scarf tail
+    // Flowing ice-blue/cyan scarf tail behind cloak
+    ctx.fillStyle = scarfShade;
+    ctx.fillRect(ox + 2, 16 + bob, 7, 3);
     ctx.fillStyle = scarf;
-    ctx.fillRect(ox + 3, 17 + bob, 6, 3);
-    if (isRun || index === 5) {
-      ctx.fillRect(ox + 1, 18 + bob, 4, 2);
+    ctx.fillRect(ox + 3, 15 + bob, 6, 3);
+    if (isWalk || isJump || isFall) {
+      ctx.fillRect(ox + 1, 16 + bob + (isFall ? -2 : 0), 4, 2);
     }
 
-    // body
-    ctx.fillStyle = body;
-    rounded(ctx, ox + 8, 7 + bob, 16, 20, 7);
+    // Boots
+    ctx.fillStyle = boot;
+    rounded(ctx, ox + 15 + offA, footA, 5, 4, 1);
     ctx.fill();
-    ctx.fillStyle = bodyDark;
-    rounded(ctx, ox + 8, 21 + bob, 16, 6, 5);
-    ctx.fill();
-
-    // scarf collar
-    ctx.fillStyle = scarf;
-    rounded(ctx, ox + 8, 16 + bob, 16, 4, 2);
+    rounded(ctx, ox + 15 + offB, footB, 5, 4, 1);
     ctx.fill();
 
-    // visor / eyes
-    ctx.fillStyle = '#0f172a';
-    rounded(ctx, ox + 10, 10 + bob, 13, 6, 2);
+    // Cloak torso
+    ctx.fillStyle = cloak;
+    ctx.beginPath();
+    ctx.moveTo(ox + 9, 13 + bob);
+    ctx.lineTo(ox + 23, 13 + bob);
+    ctx.lineTo(ox + 25, 26 + bob);
+    ctx.lineTo(ox + 7, 26 + bob);
+    ctx.closePath();
     ctx.fill();
 
-    if (hurt) {
-      ctx.strokeStyle = '#ff6b6b';
-      ctx.lineWidth = 1.4;
-      [13, 20].forEach((x) => {
-        ctx.beginPath();
-        ctx.moveTo(ox + x - 1.5, 11.5 + bob);
-        ctx.lineTo(ox + x + 1.5, 14.5 + bob);
-        ctx.moveTo(ox + x + 1.5, 11.5 + bob);
-        ctx.lineTo(ox + x - 1.5, 14.5 + bob);
-        ctx.stroke();
-      });
-    } else {
-      ctx.fillStyle = '#00f5d4';
-      circle(ctx, ox + 13.5, 13 + bob, 1.7);
-      ctx.fill();
-      circle(ctx, ox + 19.5, 13 + bob, 1.7);
-      ctx.fill();
-    }
+    // Dark lower cloak fold
+    ctx.fillStyle = cloakShade;
+    ctx.fillRect(ox + 9, 20 + bob, 14, 6);
 
-    // arms
-    ctx.fillStyle = body;
-    if (index === 5) {
-      rounded(ctx, ox + 5, 10 + bob, 4, 8, 2);
-      ctx.fill();
-    } else {
-      rounded(ctx, ox + 5, 15 + bob, 4, 7, 2);
-      ctx.fill();
-      rounded(ctx, ox + 23, 15 + bob, 4, 7, 2);
-      ctx.fill();
-    }
+    // Pointed Assassin Hood
+    ctx.fillStyle = cloak;
+    ctx.beginPath();
+    ctx.moveTo(ox + 15, 4 + bob);
+    ctx.lineTo(ox + 24, 9 + bob);
+    ctx.lineTo(ox + 23, 17 + bob);
+    ctx.lineTo(ox + 8, 17 + bob);
+    ctx.lineTo(ox + 9, 9 + bob);
+    ctx.closePath();
+    ctx.fill();
 
-    // outline
-    ctx.strokeStyle = ink;
+    // Ice-blue rim highlight on hood & shoulders (keeps silhouette readable on dark caves)
+    ctx.strokeStyle = hoodRim;
     ctx.lineWidth = 1;
-    rounded(ctx, ox + 8, 7 + bob, 16, 20, 7);
+    ctx.beginPath();
+    ctx.moveTo(ox + 9, 17 + bob);
+    ctx.lineTo(ox + 9, 9 + bob);
+    ctx.lineTo(ox + 15, 4 + bob);
+    ctx.lineTo(ox + 24, 9 + bob);
+    ctx.lineTo(ox + 23, 17 + bob);
     ctx.stroke();
+
+    // Hood shadow face mask
+    ctx.fillStyle = '#04070e';
+    rounded(ctx, ox + 12, 10 + bob, 10, 6, 2);
+    ctx.fill();
+
+    // Eyes (bright cyan or danger flash on hurt)
+    if (isHurt) {
+      ctx.fillStyle = '#ef3340';
+      ctx.fillRect(ox + 14, 12 + bob, 2, 2);
+      ctx.fillRect(ox + 19, 12 + bob, 2, 2);
+    } else {
+      ctx.fillStyle = scarf;
+      ctx.fillRect(ox + 15, 12 + bob, 2, 2);
+      ctx.fillRect(ox + 19, 12 + bob, 2, 2);
+    }
+
+    // Recolored ice-blue/cyan scarf collar
+    ctx.fillStyle = scarf;
+    rounded(ctx, ox + 9, 16 + bob, 14, 3, 1);
+    ctx.fill();
+    ctx.fillStyle = '#9ec8eb';
+    ctx.fillRect(ox + 11, 16 + bob, 8, 1);
 
     ctx.restore();
   };
 
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
+}
+
+function makeGraphicTexture(
+  scene: Phaser.Scene,
+  key: string,
+  width: number,
+  height: number,
+  draw: (g: Phaser.GameObjects.Graphics) => void,
+): void {
+  if (scene.textures.exists(key)) return;
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  draw(g);
+  g.generateTexture(key, width, height);
+  g.destroy();
+}
+
+function createCombatTextures(scene: Phaser.Scene): void {
+  // Small pixel sword pointing right (hilt left, white/ice-blue blade right)
+  makeGraphicTexture(scene, TEX.sword, 22, 10, (g) => {
+    // Pommel & grip (dark navy)
+    g.fillStyle(PALETTE.navyDeep, 1);
+    g.fillRect(0, 3, 5, 4);
+    g.fillStyle(PALETTE.navyMid, 1);
+    g.fillRect(1, 4, 3, 2);
+    // Crossguard (ice blue)
+    g.fillStyle(PALETTE.navyDeep, 1);
+    g.fillRect(5, 1, 3, 8);
+    g.fillStyle(PALETTE.iceBlue, 1);
+    g.fillRect(5, 2, 2, 6);
+    // Blade outline (dark navy so readable on bright & dark bgs)
+    g.fillStyle(PALETTE.navyDeep, 1);
+    g.fillRect(8, 2, 12, 6);
+    g.fillRect(20, 3, 2, 4);
+    // Ice-blue lower blade + bright white top edge
+    g.fillStyle(PALETTE.iceBlueLight, 1);
+    g.fillRect(8, 4, 11, 3);
+    g.fillStyle(PALETTE.white, 1);
+    g.fillRect(8, 3, 12, 2);
+    g.fillRect(20, 4, 1, 2);
+  });
+
+  // Crescent slash arc trail (white core + cyan edge)
+  makeGraphicTexture(scene, TEX.slashArc, 44, 44, (g) => {
+    g.lineStyle(5, PALETTE.cyan, 0.75);
+    g.beginPath();
+    g.arc(14, 22, 18, -Math.PI * 0.44, Math.PI * 0.44, false);
+    g.strokePath();
+
+    g.lineStyle(2, PALETTE.white, 0.95);
+    g.beginPath();
+    g.arc(15, 22, 18, -Math.PI * 0.4, Math.PI * 0.4, false);
+    g.strokePath();
+  });
+
+  // Cyan parry window / clash ring
+  makeGraphicTexture(scene, TEX.parryRing, 36, 36, (g) => {
+    g.lineStyle(3, PALETTE.cyan, 0.9);
+    g.strokeCircle(18, 18, 14);
+    g.lineStyle(1, PALETTE.white, 0.95);
+    g.strokeCircle(18, 18, 11);
+  });
+
+  // Snow/ice puff at dash start
+  makeGraphicTexture(scene, TEX.dashPuff, 16, 16, (g) => {
+    g.fillStyle(PALETTE.iceBlueLight, 0.75);
+    g.fillCircle(6, 9, 4);
+    g.fillCircle(11, 8, 3);
+    g.fillStyle(PALETTE.white, 0.9);
+    g.fillCircle(8, 6, 3);
+  });
+
+  // Enemy projectile: throwing knife (pointing right +X)
+  makeGraphicTexture(scene, TEX.projKnife, 16, 6, (g) => {
+    g.fillStyle(PALETTE.navyDeep, 1);
+    g.fillRect(0, 1, 14, 4);
+    g.fillRect(14, 2, 2, 2);
+    g.fillStyle(PALETTE.navyMid, 1);
+    g.fillRect(1, 2, 4, 2);
+    g.fillStyle(PALETTE.iceBlueLight, 1);
+    g.fillRect(5, 3, 8, 1);
+    g.fillStyle(PALETTE.white, 1);
+    g.fillRect(5, 2, 9, 1);
+    g.fillRect(14, 2, 1, 2);
+  });
+
+  // Enemy projectile: danger flare orb
+  makeGraphicTexture(scene, TEX.projFlare, 12, 12, (g) => {
+    g.fillStyle(PALETTE.dangerRed, 0.45);
+    g.fillCircle(6, 6, 6);
+    g.fillStyle(PALETTE.dangerRed, 1);
+    g.fillCircle(6, 6, 4);
+    g.fillStyle(PALETTE.white, 0.95);
+    g.fillCircle(6, 6, 2);
+  });
+
+  // Enemy projectile: snowball
+  makeGraphicTexture(scene, TEX.projSnowball, 10, 10, (g) => {
+    g.fillStyle(PALETTE.navyDeep, 0.85);
+    g.fillCircle(5, 5, 5);
+    g.fillStyle(PALETTE.iceBlueLight, 1);
+    g.fillCircle(5, 5, 4);
+    g.fillStyle(PALETTE.white, 1);
+    g.fillCircle(4, 4, 3);
+  });
 }
 
 /* ------------------------------------------------------------------- entry */
@@ -718,6 +881,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
     drawHero(ctx);
   });
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE, HERO_FRAME_SIZE);
+  createCombatTextures(scene);
 }
 
 function addStripFrames(
