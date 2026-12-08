@@ -10,10 +10,17 @@ import { seededRandom } from '@/utils/math';
 
 export const TEX = {
   hero: 'hero',
-  walker: 'walker',
-  drone: 'drone',
+  skeleton: 'skeleton',
+  flyer: 'flyer',
+  bomber: 'bomber',
   charger: 'charger',
   warden: 'warden',
+  wardenGlow: 'warden-blade-glow',
+  frostMist: 'warden-frost-mist',
+  bossSlash: 'boss-slash-arc',
+  bossSnowOrb: 'boss-snow-orb',
+  bossGroundWarn: 'boss-ground-warn',
+  bossShard: 'boss-crystal-shard',
   npc: 'npc',
   coin: 'coin',
   prism: 'prism',
@@ -85,23 +92,32 @@ function circle(ctx: Ctx, x: number, y: number, r: number): void {
 /* ------------------------------------------------------------------ tiles */
 
 function drawDirt(ctx: Ctx): void {
-  ctx.fillStyle = '#5c4130';
+  // Frozen permafrost stone sub-tile
+  ctx.fillStyle = '#1a3052';
   ctx.fillRect(0, 0, 32, 32);
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
-  ctx.fillRect(0, 22, 32, 10);
+  // Subtle dark lower frost shadow
+  ctx.fillStyle = '#11203a';
+  ctx.fillRect(0, 20, 32, 12);
+
+  // Subtle frozen stone block seams
+  ctx.fillStyle = '#0a1426';
+  ctx.fillRect(0, 15, 32, 2);
+  ctx.fillRect(15, 0, 2, 15);
+  ctx.fillRect(6, 17, 2, 15);
+  ctx.fillRect(24, 17, 2, 15);
 
   const rand = seededRandom(7);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
-  for (let i = 0; i < 10; i++) {
-    ctx.fillRect(Math.floor(rand() * 28), 8 + Math.floor(rand() * 22), 3, 2);
+  ctx.fillStyle = 'rgba(158, 200, 235, 0.22)';
+  for (let i = 0; i < 8; i++) {
+    ctx.fillRect(Math.floor(rand() * 28), 4 + Math.floor(rand() * 24), 3, 2);
   }
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-  for (let i = 0; i < 6; i++) {
-    ctx.fillRect(Math.floor(rand() * 28), 4 + Math.floor(rand() * 18), 2, 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  for (let i = 0; i < 5; i++) {
+    ctx.fillRect(Math.floor(rand() * 28), 3 + Math.floor(rand() * 14), 2, 1);
   }
 
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+  ctx.strokeStyle = '#050a14';
   ctx.lineWidth = 1;
   ctx.strokeRect(0.5, 0.5, 31, 31);
 }
@@ -109,32 +125,45 @@ function drawDirt(ctx: Ctx): void {
 function drawGrassTop(ctx: Ctx): void {
   drawDirt(ctx);
 
-  ctx.fillStyle = '#38a169';
-  ctx.fillRect(0, 0, 32, 9);
-  ctx.fillStyle = '#68d391';
+  // Thick winter snow & ice crust on top (bright so floors pop over dark navy backgrounds)
+  ctx.fillStyle = '#5c8ab8';
+  ctx.fillRect(0, 0, 32, 10);
+  ctx.fillStyle = '#9ec8eb';
+  ctx.fillRect(0, 0, 32, 7);
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, 32, 4);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
-  ctx.fillRect(0, 9, 32, 2);
+  ctx.fillStyle = '#050a14';
+  ctx.fillRect(0, 10, 32, 1);
 
-  ctx.fillStyle = '#38a169';
+  // Chilled icicles / snow drips along the lip
   for (let i = 0; i < 4; i++) {
     const x = 3 + i * 8;
-    ctx.fillRect(x, 9, 3, 3);
-    ctx.fillRect(x + 1, 12, 1, 2);
+    ctx.fillStyle = '#9ec8eb';
+    ctx.fillRect(x, 10, 3, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x + 1, 10, 1, 4);
   }
 }
 
 function drawOneway(ctx: Ctx): void {
   ctx.clearRect(0, 0, 32, 32);
-  ctx.fillStyle = '#c98a4b';
-  ctx.fillRect(0, 6, 32, 8);
-  ctx.fillStyle = '#f6ad55';
-  ctx.fillRect(0, 6, 32, 3);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-  ctx.fillRect(0, 12, 32, 2);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
-  ctx.fillRect(6, 14, 3, 4);
-  ctx.fillRect(23, 14, 3, 4);
+  // Crisp frosted ice-bridge platform
+  ctx.fillStyle = '#050a14';
+  ctx.fillRect(0, 5, 32, 10);
+  ctx.fillStyle = '#355c87';
+  ctx.fillRect(1, 6, 30, 8);
+  ctx.fillStyle = '#9ec8eb';
+  ctx.fillRect(1, 6, 30, 4);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(1, 6, 30, 2);
+
+  // Ice support struts
+  ctx.fillStyle = '#5c8ab8';
+  ctx.fillRect(5, 15, 3, 4);
+  ctx.fillRect(24, 15, 3, 4);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(6, 15, 1, 3);
+  ctx.fillRect(25, 15, 1, 3);
 }
 
 function drawSpike(ctx: Ctx): void {
@@ -423,63 +452,170 @@ function drawNpc(ctx: Ctx): void {
   ctx.fill();
 }
 
-function drawWalker(ctx: Ctx): void {
+function drawSkeleton(ctx: Ctx): void {
   ctx.clearRect(0, 0, 64, 32);
-  const frame = (ox: number, squash: number, footShift: number) => {
-    const h = 18 + squash;
-    const top = 30 - h;
-    ctx.fillStyle = '#8f5cf7';
-    rounded(ctx, ox + 6, top, 20, h, 8);
-    ctx.fill();
-    ctx.fillStyle = '#b58bff';
-    rounded(ctx, ox + 8, top + 2, 16, 7, 5);
-    ctx.fill();
-
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 12, top + 8, 3);
-    ctx.fill();
-    circle(ctx, ox + 20, top + 8, 3);
-    ctx.fill();
-    ctx.fillStyle = '#241a12';
-    circle(ctx, ox + 12.8, top + 8.4, 1.4);
-    ctx.fill();
-    circle(ctx, ox + 20.8, top + 8.4, 1.4);
-    ctx.fill();
-
-    ctx.fillStyle = '#4a2f99';
-    rounded(ctx, ox + 7 + footShift, 27, 7, 4, 2);
-    ctx.fill();
-    rounded(ctx, ox + 18 - footShift, 27, 7, 4, 2);
-    ctx.fill();
-  };
-  frame(0, 0, 1);
-  frame(32, 2, -1);
-}
-
-function drawDrone(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 64, 32);
-  const frame = (ox: number, rotorOffset: number) => {
-    // Rotor bar
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(ox + 6 + rotorOffset, 5, 20 - rotorOffset * 2, 2);
-    ctx.fillRect(ox + 15, 6, 2, 4);
-    // Pod
-    ctx.fillStyle = '#0ea5e9';
-    rounded(ctx, ox + 6, 10, 20, 14, 6);
-    ctx.fill();
-    ctx.fillStyle = '#0f172a';
-    rounded(ctx, ox + 9, 13, 14, 8, 3);
-    ctx.fill();
-    // Eye
-    ctx.fillStyle = '#f43f5e';
-    circle(ctx, ox + 16, 17, 3);
+  const frame = (ox: number, step: number) => {
+    const bob = step > 0 ? 1 : 0;
+    // Skull (white & pale ice-blue with dark navy outline)
+    ctx.fillStyle = '#050a14';
+    rounded(ctx, ox + 8, 3 + bob, 16, 13, 4);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 15, 16, 1);
+    rounded(ctx, ox + 9, 4 + bob, 14, 10, 3);
     ctx.fill();
+    ctx.fillStyle = '#9ec8eb';
+    ctx.fillRect(ox + 10, 11 + bob, 12, 3);
+    // Jaw teeth
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 12, 13 + bob, 2, 2);
+    ctx.fillRect(ox + 15, 13 + bob, 2, 2);
+    ctx.fillRect(ox + 18, 13 + bob, 2, 2);
+    // Cyan eye sockets
+    ctx.fillStyle = '#050a14';
+    ctx.fillRect(ox + 11, 7 + bob, 4, 4);
+    ctx.fillRect(ox + 17, 7 + bob, 4, 4);
+    ctx.fillStyle = '#00e5ff';
+    ctx.fillRect(ox + 12, 8 + bob, 2, 2);
+    ctx.fillRect(ox + 18, 8 + bob, 2, 2);
+
+    // Spine & ribcage
+    ctx.fillStyle = '#050a14';
+    ctx.fillRect(ox + 10, 16 + bob, 12, 9);
+    ctx.fillStyle = '#9ec8eb';
+    ctx.fillRect(ox + 15, 16 + bob, 2, 9);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 11, 17 + bob, 10, 2);
+    ctx.fillRect(ox + 12, 20 + bob, 8, 2);
+    ctx.fillRect(ox + 13, 23 + bob, 6, 2);
+
+    // Walking bone legs
+    ctx.fillStyle = '#050a14';
+    ctx.fillRect(ox + 10 + step, 25, 4, 6);
+    ctx.fillRect(ox + 18 - step, 25, 4, 6);
+    ctx.fillStyle = '#9ec8eb';
+    ctx.fillRect(ox + 11 + step, 25, 2, 5);
+    ctx.fillRect(ox + 19 - step, 25, 2, 5);
   };
   frame(0, 0);
-  frame(32, 3);
+  frame(32, 2);
+}
+
+function drawFlyer(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, wingUp: boolean) => {
+    const wy = wingUp ? 7 : 16;
+    const tipY = wingUp ? 4 : 23;
+
+    // Pale ice-blue/white Frost Bat wings with dark navy outline
+    ctx.fillStyle = '#050a14';
+    ctx.beginPath();
+    ctx.moveTo(ox + 12, 15);
+    ctx.lineTo(ox + 2, tipY);
+    ctx.lineTo(ox + 5, wy + 5);
+    ctx.lineTo(ox + 11, 19);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(ox + 20, 15);
+    ctx.lineTo(ox + 30, tipY);
+    ctx.lineTo(ox + 27, wy + 5);
+    ctx.lineTo(ox + 21, 19);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#9ec8eb';
+    ctx.beginPath();
+    ctx.moveTo(ox + 12, 15);
+    ctx.lineTo(ox + 4, tipY + (wingUp ? 2 : -2));
+    ctx.lineTo(ox + 11, 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(ox + 20, 15);
+    ctx.lineTo(ox + 28, tipY + (wingUp ? 2 : -2));
+    ctx.lineTo(ox + 21, 18);
+    ctx.closePath();
+    ctx.fill();
+
+    // Ears
+    ctx.fillStyle = '#5c8ab8';
+    ctx.beginPath();
+    ctx.moveTo(ox + 11, 10);
+    ctx.lineTo(ox + 10, 5);
+    ctx.lineTo(ox + 14, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(ox + 21, 10);
+    ctx.lineTo(ox + 22, 5);
+    ctx.lineTo(ox + 18, 9);
+    ctx.closePath();
+    ctx.fill();
+
+    // Ice-wisp body
+    ctx.fillStyle = '#050a14';
+    circle(ctx, ox + 16, 15, 7);
+    ctx.fill();
+    ctx.fillStyle = '#1a3052';
+    circle(ctx, ox + 16, 15, 5.5);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 13, 11, 6, 2);
+
+    // Glowing cyan eyes
+    ctx.fillStyle = '#00e5ff';
+    ctx.fillRect(ox + 13, 14, 2, 2);
+    ctx.fillRect(ox + 17, 14, 2, 2);
+  };
+  frame(0, true);
+  frame(32, false);
+}
+
+function drawBomber(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, step: number) => {
+    // Danger-red frost bomb / fuse orb held on top
+    ctx.fillStyle = '#050a14';
+    circle(ctx, ox + 16, 7, 5);
+    ctx.fill();
+    ctx.fillStyle = '#ef3340';
+    circle(ctx, ox + 16, 7, 3.5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 15, 4, 2, 2);
+
+    // Heavy ice-armored body
+    ctx.fillStyle = '#050a14';
+    rounded(ctx, ox + 5, 11, 22, 16, 5);
+    ctx.fill();
+    ctx.fillStyle = '#355c87';
+    rounded(ctx, ox + 6, 12, 20, 14, 4);
+    ctx.fill();
+    // Pale ice-blue/white shoulder plates
+    ctx.fillStyle = '#9ec8eb';
+    rounded(ctx, ox + 7, 12, 18, 5, 3);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 9, 13, 14, 2);
+
+    // Dark visor + cyan core eye
+    ctx.fillStyle = '#050a14';
+    ctx.fillRect(ox + 9, 18, 14, 5);
+    ctx.fillStyle = '#00e5ff';
+    ctx.fillRect(ox + 11, 19, 4, 3);
+    ctx.fillRect(ox + 17, 19, 4, 3);
+
+    // Boots
+    ctx.fillStyle = '#050a14';
+    rounded(ctx, ox + 7 + step, 26, 7, 5, 2);
+    ctx.fill();
+    rounded(ctx, ox + 18 - step, 26, 7, 5, 2);
+    ctx.fill();
+    ctx.fillStyle = '#9ec8eb';
+    ctx.fillRect(ox + 8 + step, 27, 5, 2);
+    ctx.fillRect(ox + 19 - step, 27, 5, 2);
+  };
+  frame(0, 0);
+  frame(32, 2);
 }
 
 function drawCharger(ctx: Ctx): void {
@@ -516,52 +652,184 @@ function drawCharger(ctx: Ctx): void {
   frame(36, 2);
 }
 
+/**
+ * Winter Knight (Hooded Knight) sheet: 7 frames of 64×64 laid out left to right:
+ * 0-1 idle | 2-3 walk | 4 hit | 5-6 death
+ */
+export const BOSS_FRAME_SIZE = 64;
+export const BOSS_FRAME_COUNT = 7;
+
 function drawWarden(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 96, 48);
-  const frame = (ox: number, pulse: number) => {
-    // Crown horns
-    ctx.fillStyle = '#f59e0b';
+  // Winter Knight palette: dark navy cape/armor, ice-blue/white crown & sword, cyan visor glow
+  const outline = '#050a14';
+  const capeDark = '#0a1426';
+  const capeMid = '#1a3052';
+  const capeRim = '#5c8ab8';
+  const armorDark = '#11203a';
+  const armorLight = '#5c8ab8';
+  const crown = '#9ec8eb';
+  const bladeCore = '#9ec8eb';
+  const bladeEdge = '#ffffff';
+  const cyan = '#00e5ff';
+
+  const drawFrame = (index: number) => {
+    const ox = index * BOSS_FRAME_SIZE;
+    ctx.save();
+    ctx.clearRect(ox, 0, BOSS_FRAME_SIZE, BOSS_FRAME_SIZE);
+
+    if (index >= 5) {
+      // Death frames (5 = kneeling collapse, 6 = fallen cloak & sword)
+      if (index === 5) {
+        ctx.fillStyle = capeDark;
+        rounded(ctx, ox + 14, 28, 30, 30, 6);
+        ctx.fill();
+        ctx.strokeStyle = capeRim;
+        ctx.lineWidth = 1;
+        rounded(ctx, ox + 14, 28, 30, 30, 6);
+        ctx.stroke();
+        // Fallen diagonal sword
+        ctx.strokeStyle = bladeEdge;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(ox + 26, 46);
+        ctx.lineTo(ox + 54, 34);
+        ctx.stroke();
+      } else {
+        ctx.globalAlpha = 0.7;
+        ctx.fillStyle = capeDark;
+        rounded(ctx, ox + 10, 46, 38, 12, 4);
+        ctx.fill();
+        ctx.fillStyle = crown;
+        ctx.fillRect(ox + 20, 44, 10, 4);
+        ctx.fillStyle = bladeCore;
+        ctx.fillRect(ox + 30, 50, 26, 3);
+      }
+      ctx.restore();
+      return;
+    }
+
+    const bob = index === 1 || index === 3 ? 1 : 0;
+    const walkStep = index === 2 ? -3 : index === 3 ? 3 : 0;
+    const hitBack = index === 4 ? -3 : 0;
+
+    // 1. Flowing tattered dark-navy cape with ice-blue rim (behind legs)
+    ctx.fillStyle = outline;
     ctx.beginPath();
-    ctx.moveTo(ox + 10, 14);
-    ctx.lineTo(ox + 6, 3);
-    ctx.lineTo(ox + 18, 10);
+    ctx.moveTo(ox + 22 + hitBack, 16 + bob);
+    ctx.lineTo(ox + 34 + hitBack, 16 + bob);
+    ctx.lineTo(ox + 36 + hitBack, 54);
+    ctx.lineTo(ox + 10 + hitBack, 56);
+    ctx.lineTo(ox + 16 + hitBack, 34 + bob);
     ctx.closePath();
     ctx.fill();
+
+    ctx.fillStyle = capeMid;
     ctx.beginPath();
-    ctx.moveTo(ox + 38, 14);
-    ctx.lineTo(ox + 42, 3);
-    ctx.lineTo(ox + 30, 10);
+    ctx.moveTo(ox + 23 + hitBack, 17 + bob);
+    ctx.lineTo(ox + 33 + hitBack, 17 + bob);
+    ctx.lineTo(ox + 34 + hitBack, 52);
+    ctx.lineTo(ox + 13 + hitBack, 54);
+    ctx.lineTo(ox + 18 + hitBack, 34 + bob);
     ctx.closePath();
     ctx.fill();
 
-    // Boss shell
-    ctx.fillStyle = '#4c1d95';
-    rounded(ctx, ox + 6, 10, 36, 32, 9);
-    ctx.fill();
-    ctx.fillStyle = '#7c3aed';
-    rounded(ctx, ox + 9, 12, 30, 14, 6);
-    ctx.fill();
+    ctx.strokeStyle = capeRim;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(ox + 22 + hitBack, 17 + bob);
+    ctx.lineTo(ox + 12 + hitBack, 54);
+    ctx.stroke();
 
-    // Core visor
-    ctx.fillStyle = '#0f172a';
-    rounded(ctx, ox + 12, 18, 24, 12, 4);
-    ctx.fill();
-    ctx.fillStyle = pulse ? '#00f5d4' : '#ef476f';
-    circle(ctx, ox + 24, 24, 4.5 + pulse);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 22.5, 22.5, 1.5);
-    ctx.fill();
+    // 2. Armored legs & boots
+    ctx.fillStyle = outline;
+    ctx.fillRect(ox + 21 + walkStep, 40, 7, 20);
+    ctx.fillRect(ox + 30 - walkStep, 40, 7, 20);
+    ctx.fillStyle = armorDark;
+    ctx.fillRect(ox + 22 + walkStep, 41, 5, 11);
+    ctx.fillRect(ox + 31 - walkStep, 41, 5, 11);
+    ctx.fillStyle = armorLight;
+    ctx.fillRect(ox + 21 + walkStep, 52, 8, 7);
+    ctx.fillRect(ox + 30 - walkStep, 52, 8, 7);
 
-    // Feet
-    ctx.fillStyle = '#2e1065';
-    rounded(ctx, ox + 10, 40, 11, 7, 3);
+    // 3. Chestplate & pauldron
+    ctx.fillStyle = outline;
+    rounded(ctx, ox + 20 + hitBack, 21 + bob, 16, 20, 4);
     ctx.fill();
-    rounded(ctx, ox + 27, 40, 11, 7, 3);
+    ctx.fillStyle = armorDark;
+    rounded(ctx, ox + 21 + hitBack, 22 + bob, 14, 18, 3);
     ctx.fill();
+    // Shoulder pauldron
+    ctx.fillStyle = armorLight;
+    rounded(ctx, ox + 17 + hitBack, 21 + bob, 10, 8, 3);
+    ctx.fill();
+    ctx.fillStyle = bladeEdge;
+    ctx.fillRect(ox + 19 + hitBack, 22 + bob, 6, 2);
+
+    // 4. Hooded visor helmet + frost crown
+    ctx.fillStyle = outline;
+    rounded(ctx, ox + 22 + hitBack, 10 + bob, 13, 13, 3);
+    ctx.fill();
+    ctx.fillStyle = capeMid;
+    rounded(ctx, ox + 23 + hitBack, 11 + bob, 11, 11, 2);
+    ctx.fill();
+    // Visor slits (cyan glow, or red/white on hit)
+    ctx.fillStyle = outline;
+    ctx.fillRect(ox + 25 + hitBack, 14 + bob, 8, 6);
+    ctx.fillStyle = index === 4 ? bladeEdge : cyan;
+    ctx.fillRect(ox + 27 + hitBack, 15 + bob, 2, 4);
+    ctx.fillRect(ox + 30 + hitBack, 15 + bob, 2, 4);
+
+    // Crown on hood
+    ctx.fillStyle = crown;
+    ctx.fillRect(ox + 23 + hitBack, 8 + bob, 11, 3);
+    ctx.fillRect(ox + 23 + hitBack, 5 + bob, 2, 3);
+    ctx.fillRect(ox + 27 + hitBack, 4 + bob, 3, 4);
+    ctx.fillRect(ox + 32 + hitBack, 5 + bob, 2, 3);
+
+    // 5. Baked-in large two-handed greatsword held diagonally upward
+    const swX = ox + 30 + hitBack;
+    const swY = 30 + bob;
+    const tipX = ox + 59 + hitBack;
+    const tipY = 5 + bob;
+
+    // Dark outline
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(swX, swY);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+
+    // Ice-blue blade body
+    ctx.strokeStyle = bladeCore;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(swX, swY);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+
+    // Bright white edge highlight
+    ctx.strokeStyle = bladeEdge;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(swX - 1, swY - 1);
+    ctx.lineTo(tipX - 1, tipY - 1);
+    ctx.stroke();
+
+    // Crossguard & hilt
+    ctx.strokeStyle = crown;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(swX - 5, swY - 4);
+    ctx.lineTo(swX + 5, swY + 4);
+    ctx.stroke();
+    ctx.fillStyle = outline;
+    ctx.fillRect(swX - 5, swY + 1, 4, 4);
+
+    ctx.restore();
   };
-  frame(0, 0);
-  frame(48, 1);
+
+  for (let i = 0; i < BOSS_FRAME_COUNT; i++) drawFrame(i);
 }
 
 function drawHero(ctx: Ctx): void {
@@ -800,6 +1068,97 @@ function createCombatTextures(scene: Phaser.Scene): void {
     g.fillCircle(8, 6, 3);
   });
 
+  // Boss blade cyan additive glow strip (generated once)
+  makeGraphicTexture(scene, TEX.wardenGlow, 38, 12, (g) => {
+    g.fillStyle(PALETTE.cyan, 0.22);
+    g.fillEllipse(19, 6, 38, 12);
+    g.fillStyle(PALETTE.cyan, 0.45);
+    g.fillEllipse(19, 6, 28, 6);
+    g.fillStyle(PALETTE.white, 0.5);
+    g.fillRect(6, 5, 26, 2);
+  });
+
+  // Boss foot frost mist puff (generated once)
+  makeGraphicTexture(scene, TEX.frostMist, 14, 8, (g) => {
+    g.fillStyle(PALETTE.iceBlueLight, 0.28);
+    g.fillEllipse(7, 4, 14, 8);
+    g.fillStyle(PALETTE.white, 0.22);
+    g.fillEllipse(6, 4, 8, 5);
+  });
+
+  // Boss melee greatsword slash arc (generated once)
+  makeGraphicTexture(scene, TEX.bossSlash, 56, 56, (g) => {
+    g.lineStyle(6, PALETTE.cyan, 0.8);
+    g.beginPath();
+    g.arc(16, 28, 26, -Math.PI * 0.45, Math.PI * 0.45, false);
+    g.strokePath();
+    g.lineStyle(3, PALETTE.white, 0.98);
+    g.beginPath();
+    g.arc(18, 28, 26, -Math.PI * 0.42, Math.PI * 0.42, false);
+    g.strokePath();
+  });
+
+  // Boss ranged snow-ice burst projectile (bright over dark cave, generated once)
+  makeGraphicTexture(scene, TEX.bossSnowOrb, 14, 14, (g) => {
+    g.fillStyle(PALETTE.cyan, 0.35);
+    g.fillCircle(7, 7, 7);
+    g.fillStyle(PALETTE.iceBlueLight, 1);
+    g.fillCircle(7, 7, 5);
+    g.fillStyle(PALETTE.white, 1);
+    g.fillCircle(6, 6, 3);
+  });
+
+  // Boss ground crystal telegraph crack/marker (danger red ONLY, generated once)
+  makeGraphicTexture(scene, TEX.bossGroundWarn, 28, 12, (g) => {
+    g.fillStyle(PALETTE.dangerRed, 0.35);
+    g.fillEllipse(14, 8, 26, 8);
+    g.lineStyle(2, PALETTE.dangerRed, 0.95);
+    g.beginPath();
+    g.moveTo(3, 9);
+    g.lineTo(10, 5);
+    g.lineTo(15, 9);
+    g.lineTo(22, 4);
+    g.lineTo(26, 8);
+    g.strokePath();
+  });
+
+  // Boss erupting ice crystal shard (generated once)
+  makeGraphicTexture(scene, TEX.bossShard, 20, 44, (g) => {
+    // Dark navy outline
+    g.fillStyle(PALETTE.navyDeep, 1);
+    g.fillPoints(
+      [
+        new Phaser.Geom.Point(10, 0),
+        new Phaser.Geom.Point(19, 16),
+        new Phaser.Geom.Point(17, 43),
+        new Phaser.Geom.Point(3, 43),
+        new Phaser.Geom.Point(1, 16),
+      ],
+      true,
+    );
+    // Ice-blue body
+    g.fillStyle(PALETTE.iceBlueLight, 1);
+    g.fillPoints(
+      [
+        new Phaser.Geom.Point(10, 3),
+        new Phaser.Geom.Point(17, 17),
+        new Phaser.Geom.Point(15, 42),
+        new Phaser.Geom.Point(5, 42),
+        new Phaser.Geom.Point(3, 17),
+      ],
+      true,
+    );
+    // Bright white left facet & cyan edge
+    g.fillStyle(PALETTE.white, 0.95);
+    g.fillTriangle(10, 3, 3, 17, 10, 42);
+    g.lineStyle(1, PALETTE.cyan, 0.85);
+    g.beginPath();
+    g.moveTo(3, 17);
+    g.lineTo(10, 3);
+    g.lineTo(17, 17);
+    g.strokePath();
+  });
+
   // Enemy projectile: throwing knife (pointing right +X)
   makeGraphicTexture(scene, TEX.projKnife, 16, 6, (g) => {
     g.fillStyle(PALETTE.navyDeep, 1);
@@ -859,17 +1218,20 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.phaseSwitch, 64, 32, drawPhaseSwitch);
   addStripFrames(scene, TEX.phaseSwitch, 2, 32, 32);
 
-  makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
-  addStripFrames(scene, TEX.walker, 2, 32, 32);
+  makeCanvas(scene, TEX.skeleton, 64, 32, drawSkeleton);
+  addStripFrames(scene, TEX.skeleton, 2, 32, 32);
 
-  makeCanvas(scene, TEX.drone, 64, 32, drawDrone);
-  addStripFrames(scene, TEX.drone, 2, 32, 32);
+  makeCanvas(scene, TEX.flyer, 64, 32, drawFlyer);
+  addStripFrames(scene, TEX.flyer, 2, 32, 32);
+
+  makeCanvas(scene, TEX.bomber, 64, 32, drawBomber);
+  addStripFrames(scene, TEX.bomber, 2, 32, 32);
 
   makeCanvas(scene, TEX.charger, 72, 32, drawCharger);
   addStripFrames(scene, TEX.charger, 2, 36, 32);
 
-  makeCanvas(scene, TEX.warden, 96, 48, drawWarden);
-  addStripFrames(scene, TEX.warden, 2, 48, 48);
+  makeCanvas(scene, TEX.warden, BOSS_FRAME_SIZE * BOSS_FRAME_COUNT, BOSS_FRAME_SIZE, drawWarden);
+  addStripFrames(scene, TEX.warden, BOSS_FRAME_COUNT, BOSS_FRAME_SIZE, BOSS_FRAME_SIZE);
 
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);

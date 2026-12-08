@@ -44,8 +44,8 @@ export const PLAYER_SPEC: PlayerSpec = {
 const ATTACK_SWING_MS = 120;
 const ATTACK_COOLDOWN_MS = 240;
 const COMBO_WINDOW_MS = 420;
-const PARRY_WINDOW_MS = 260;
-const PARRY_COOLDOWN_MS = 850;
+const PARRY_WINDOW_MS = 340;
+const PARRY_COOLDOWN_MS = 650;
 const DASH_GHOST_POOL_SIZE = 4;
 
 /**
@@ -72,9 +72,11 @@ export class CipherPlayer extends Player {
   private lastAttackAt = 0;
 
   private parryUntil = 0;
+  private parryGraceUntil = 0;
   private parryCooldownStart = 0;
   private parryCooldownUntil = 0;
   private parryReadyState = true;
+  private lastClashAt = -1000;
 
   // Pooled dash afterimage ghosts (no per-frame sprite/texture allocation)
   private ghostPool: Phaser.GameObjects.Sprite[] = [];
@@ -105,59 +107,77 @@ export class CipherPlayer extends Player {
     });
   }
 
-  /** True while the R parry window is open. */
+  /** True while the R parry window (or brief multi-hit deflect grace) is open. */
   isParryActive(time: number): boolean {
-    return !this.dead && time < this.parryUntil;
+    return !this.dead && (time < this.parryUntil || time < this.parryGraceUntil);
   }
 
-  /** Called by GameScene when an enemy hits the player during an active parry window. */
+  /** Dashing grants brief i-frames (+80ms exit grace) to pass safely through bosses and enemies. */
+  override isInvulnerable(time: number): boolean {
+    return super.isInvulnerable(time) || time < this.dashUntil + 80;
+  }
+
+  /** Called when an enemy strike or projectile is parried with R. */
   triggerParryClash(enemy?: Enemy): void {
+    const now = this.scene.time.now;
+    const isFreshClash = now - this.lastClashAt >= 90;
+    this.lastClashAt = now;
+
+    // Keep brief deflect grace & i-frames so multi-orb spreads or boss lunges never leak damage
+    this.parryGraceUntil = Math.max(this.parryGraceUntil, now + 160);
+    this.invulnUntil = Math.max(this.invulnUntil, now + 320);
+    this.parryCooldownUntil = 0;
+    this.syncParryHud(true, 1);
+
     const tipX = this.x + this.facing * 20;
     const tipY = this.y - 4;
 
-    // Bright cyan ring flash at sword tip
-    const flash = this.scene.add
-      .sprite(tipX, tipY, TEX.parryRing)
-      .setDepth(DEPTH.effects + 2)
-      .setScale(0.6)
-      .setTint(PALETTE.white);
-    this.scene.tweens.add({
-      targets: flash,
-      scale: 1.55,
-      alpha: 0,
-      duration: 200,
-      ease: 'Cubic.easeOut',
-      onComplete: () => flash.destroy(),
-    });
+    if (isFreshClash) {
+      // Bright cyan ring flash at sword tip
+      const flash = this.scene.add
+        .sprite(tipX, tipY, TEX.parryRing)
+        .setDepth(DEPTH.effects + 2)
+        .setScale(0.6)
+        .setTint(PALETTE.white);
+      this.scene.tweens.add({
+        targets: flash,
+        scale: 1.55,
+        alpha: 0,
+        duration: 200,
+        ease: 'Cubic.easeOut',
+        onComplete: () => flash.destroy(),
+      });
 
-    // Quick sword clash shake
-    this.scene.tweens.killTweensOf(this.swordAngleState);
-    this.swordAngleState.value = -95;
-    this.scene.tweens.add({
-      targets: this.swordAngleState,
-      value: -55,
-      duration: 90,
-      yoyo: true,
-      ease: 'Bounce.easeOut',
-    });
+      // Quick sword clash shake
+      this.scene.tweens.killTweensOf(this.swordAngleState);
+      this.swordAngleState.value = -95;
+      this.scene.tweens.add({
+        targets: this.swordAngleState,
+        value: -55,
+        duration: 90,
+        yoyo: true,
+        ease: 'Bounce.easeOut',
+      });
 
-    // Small cyan/white spark particles
-    const sparks = this.scene.add.particles(tipX, tipY, TEX.particle, {
-      speed: { min: 90, max: 220 },
-      angle: { min: 0, max: 360 },
-      lifespan: 260,
-      scale: { start: 0.9, end: 0 },
-      alpha: { start: 1, end: 0 },
-      tint: [PALETTE.cyan, PALETTE.white],
-      emitting: false,
-    });
-    sparks.setDepth(DEPTH.effects + 3);
-    sparks.explode(12);
-    this.scene.time.delayedCall(350, () => sparks.destroy());
+      // Small cyan/white spark particles
+      const sparks = this.scene.add.particles(tipX, tipY, TEX.particle, {
+        speed: { min: 90, max: 220 },
+        angle: { min: 0, max: 360 },
+        lifespan: 260,
+        scale: { start: 0.9, end: 0 },
+        alpha: { start: 1, end: 0 },
+        tint: [PALETTE.cyan, PALETTE.white],
+        emitting: false,
+      });
+      sparks.setDepth(DEPTH.effects + 3);
+      sparks.explode(12);
+      this.scene.time.delayedCall(350, () => sparks.destroy());
 
-    audio.play('prism', 1.25);
-    shakeCamera(this.scene, 80, 0.004);
-    hitStop(this.scene, 50, 0.08);
+      audio.play('prism', 1.25);
+      shakeCamera(this.scene, 80, 0.004);
+      hitStop(this.scene, 50, 0.08);
+      gameState.recordParry();
+    }
 
     // Light knockback separation on parried enemy without altering enemy logic
     if (enemy && enemy.alive && enemy.body) {
@@ -165,11 +185,6 @@ export class CipherPlayer extends Player {
       enemy.setVelocityX(pushDir * 140);
       enemy.setVelocityY(-120);
     }
-
-    gameState.recordParry();
-    this.parryUntil = 0;
-    this.parryCooldownUntil = 0;
-    this.syncParryHud(true, 1);
   }
 
   override update(time: number, delta: number): void {
@@ -184,8 +199,10 @@ export class CipherPlayer extends Player {
       this.startDash(time);
     }
 
-    // Trigger parry (R) if requested and off cooldown
+    // Trigger parry (R) if requested and off cooldown (can cancel attack wind-down)
     if (input.consumeParry() && time >= this.parryCooldownUntil && time >= this.dashUntil) {
+      this.attackUntil = 0;
+      this.setAngle(0);
       this.startParry(time);
     }
 
@@ -200,6 +217,7 @@ export class CipherPlayer extends Player {
       this.body.setMaxVelocity(TUNING.dashSpeed * 1.2, TUNING.maxFall);
       this.body.setVelocity(this.dashDir * TUNING.dashSpeed, 0);
       this.play(PLAYER_ANIM.jump, true);
+      this.setAlpha(0.75);
       if (time >= this.nextGhostAt) {
         this.nextGhostAt = time + 34;
         this.spawnPooledGhost();

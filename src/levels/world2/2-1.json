@@ -55,7 +55,7 @@
     { "type": "coin", "x": 15, "y": 10 },
     { "type": "coin", "x": 16, "y": 10 },
     { "type": "prism", "x": 17, "y": 10 },
-    { "type": "enemy.drone", "x": 27, "y": 12, "dx": 4, "dy": 0.7 },
+    { "type": "enemy.flyer", "x": 27, "y": 12, "dx": 4, "dy": 0.7 },
     { "type": "coin", "x": 27, "y": 7 },
     { "type": "coin", "x": 28, "y": 7 },
     { "type": "platform.crumble", "x": 34, "y": 15 },
@@ -63,7 +63,7 @@
     { "type": "checkpoint", "x": 39, "y": 15 },
     { "type": "heart", "x": 43, "y": 5 },
     { "type": "prism", "x": 44, "y": 5 },
-    { "type": "enemy.walker", "x": 47, "y": 15 },
+    { "type": "enemy.skeleton", "x": 47, "y": 15 },
     { "type": "platform.crumble", "x": 53, "y": 14 },
     { "type": "platform.crumble", "x": 54, "y": 14 },
     { "type": "platform.crumble", "x": 59, "y": 13 },
@@ -71,7 +71,7 @@
     { "type": "coin", "x": 60, "y": 8 },
     { "type": "coin", "x": 61, "y": 8 },
     { "type": "prism", "x": 62, "y": 8 },
-    { "type": "enemy.drone", "x": 61, "y": 11, "dx": 3, "dy": 0.6 },
+    { "type": "enemy.flyer", "x": 61, "y": 11, "dx": 3, "dy": 0.6 },
     { "type": "goal", "x": 72, "y": 15 }
   ]
 }

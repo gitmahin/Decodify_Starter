@@ -78,9 +78,10 @@ export interface GameEvents {
   'kills:changed': { kills: number };
   'checkpoint:activated': { x: number; y: number };
   'phase:toggled': { channel: string; active: boolean };
-  'boss:started': { name: string; maxParries?: number };
+  'boss:started': { name: string; hp?: number; maxHp?: number; maxParries?: number };
   'boss:parry': { parries: number; maxParries: number };
   'boss:hit': { hp: number; maxHp: number; name: string };
+  'boss:telegraph': { active: boolean };
   'boss:defeated': { name: string };
   'ai:status': { online: boolean; label: string };
   'level:started': {

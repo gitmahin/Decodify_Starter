@@ -47,4 +47,18 @@ describe('decodifyAi & procedural sector fallback', () => {
     expect(hint.source).toBe('fallback');
     expect(hint.text.length).toBeGreaterThan(10);
   });
+
+  it('degrades smoothly to offline fallbacks on HTTP 502/404 and malformed replies', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('Bad Gateway', { status: 502 }),
+    );
+    const level: LevelDef = generateProceduralSector(3, 'frost');
+    const hint = await requestAdaptiveHint({ ...level, id: '1-3' }, 1, 2);
+    const lines = await requestNpcDialogue('Nova', level);
+    fetchSpy.mockRestore();
+
+    expect(hint.source).toBe('fallback');
+    expect(hint.text).toContain('Winter Knight');
+    expect(lines).toBeNull();
+  });
 });

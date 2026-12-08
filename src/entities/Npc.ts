@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
-import { DEPTH, GAME } from '@/config/game';
+import { PIXEL_FONT } from '@/config/constants';
+import { DEPTH } from '@/config/game';
+import { PALETTE, PALETTE_CSS } from '@/config/palette';
 import { TEX } from '@/core/textures';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -23,7 +25,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   private lines: string[];
   private lineIndex = 0;
   private nextTalkAt = 0;
-  private bubble?: Phaser.GameObjects.Text;
+  private bubble?: Phaser.GameObjects.Container;
   private label: Phaser.GameObjects.Text;
 
   constructor(scene: GameScene, x: number, y: number, options: NpcOptions) {
@@ -39,10 +41,12 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     scene.groups.npcs.add(this);
 
     this.label = scene.add
-      .text(x, y + 19, this.npcName, {
-        fontFamily: GAME.FONT,
-        fontSize: '11px',
-        color: '#dbe7ff',
+      .text(x, y + 20, this.npcName, {
+        fontFamily: PIXEL_FONT,
+        fontSize: '8px',
+        color: PALETTE_CSS.iceBlueLight,
+        stroke: PALETTE_CSS.navyDeep,
+        strokeThickness: 3,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.npcs);
@@ -78,18 +82,32 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   private showBubble(line: string): void {
     this.bubble?.destroy();
 
-    const bubble = this.scene.add
-      .text(this.x, this.y - 24, line, {
-        fontFamily: GAME.FONT,
-        fontSize: '12px',
-        color: '#0d1117',
-        backgroundColor: '#f4f8ff',
-        padding: { x: 8, y: 6 },
+    const text = this.scene.add
+      .text(0, 0, line, {
+        fontFamily: PIXEL_FONT,
+        fontSize: '8px',
+        color: PALETTE_CSS.white,
         align: 'center',
-        wordWrap: { width: 200 },
+        lineSpacing: 6,
+        wordWrap: { width: 208 },
       })
-      .setOrigin(0.5, 1)
-      .setDepth(DEPTH.npcs + 1)
+      .setOrigin(0.5);
+
+    const w = Math.max(120, Math.ceil(text.width) + 20);
+    const h = Math.max(28, Math.ceil(text.height) + 16);
+
+    const box = this.scene.add
+      .rectangle(0, 0, w, h, PALETTE.navyDark, 0.94)
+      .setOrigin(0.5);
+    box.setStrokeStyle(2, PALETTE.iceBlue, 1);
+
+    const accent = this.scene.add
+      .rectangle(0, -h / 2 + 2, w - 4, 2, PALETTE.cyan, 0.85)
+      .setOrigin(0.5);
+
+    const bubble = this.scene.add
+      .container(this.x, this.y - 26 - h / 2, [box, accent, text])
+      .setDepth(DEPTH.npcs + 2)
       .setAlpha(0);
 
     this.bubble = bubble;
@@ -102,7 +120,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
       ease: 'Back.easeOut',
     });
 
-    this.scene.time.delayedCall(3600, () => {
+    this.scene.time.delayedCall(2600, () => {
       if (this.bubble !== bubble) return;
       this.scene.tweens.add({
         targets: bubble,

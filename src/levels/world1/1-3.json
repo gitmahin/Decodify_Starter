@@ -13,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Defeat the Winter Knight (3 hits!) in the Ice Cave to unlock the final exit!",
+  "hint": "Defeat the Winter Knight (12 HP) in the Ice Cave to unlock the final exit!",
   "map": [
     "################################################################################",
     "#..............................................................................#",
@@ -43,7 +43,7 @@
       "lines": [
         "This is it — the Winter Knight guards the depths of the Ice Cave!",
         "Cross the frozen chasm, grab the Heart, and hit the Checkpoint.",
-        "Defeat the boss (3 hits) to shatter the final Ice Gate!"
+        "Defeat the Winter Knight (12 HP) to shatter the final Ice Gate!"
       ]
     },
     { "type": "pad.dash", "x": 9, "y": 15, "dir": "right" },
@@ -53,16 +53,17 @@
     { "type": "coin", "x": 24, "y": 7 },
     { "type": "coin", "x": 25, "y": 7 },
     { "type": "prism", "x": 26, "y": 7 },
+    { "type": "enemy.bomber", "x": 24, "y": 15 },
     { "type": "enemy.charger", "x": 30, "y": 15 },
     { "type": "platform.crumble", "x": 37, "y": 15 },
     { "type": "platform.crumble", "x": 38, "y": 15 },
-    { "type": "enemy.drone", "x": 38, "y": 11, "dx": 3, "dy": 0.8 },
+    { "type": "enemy.flyer", "x": 38, "y": 11, "dx": 3, "dy": 0.8 },
     { "type": "checkpoint", "x": 44, "y": 15 },
     { "type": "heart", "x": 46, "y": 15 },
     { "type": "coin", "x": 50, "y": 9 },
     { "type": "coin", "x": 51, "y": 9 },
     { "type": "prism", "x": 60, "y": 10 },
-    { "type": "enemy.warden", "x": 62, "y": 14, "hp": 3 },
+    { "type": "enemy.warden", "x": 62, "y": 14, "hp": 12 },
     { "type": "gate.phase", "x": 71, "y": 13, "channel": "boss" },
     { "type": "gate.phase", "x": 71, "y": 14, "channel": "boss" },
     { "type": "gate.phase", "x": 71, "y": 15, "channel": "boss" },

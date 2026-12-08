@@ -5,6 +5,7 @@ import { bus } from '@/core/EventBus';
 import { allLevels, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
+import { SaveManager } from '@/systems/SaveManager';
 
 describe('constants, levels, palette, and UI hooks', () => {
   beforeEach(() => {
@@ -66,5 +67,81 @@ describe('constants, levels, palette, and UI hooks', () => {
     input.setTouch('dash', true);
     expect(input.consumeDash()).toBe(true);
     expect(input.consumeDash()).toBe(false);
+  });
+
+  it('replaces Walker/Drone with Skeleton/Flyer, adds Bomber, and preserves Nova NPC', () => {
+    const levels = allLevels();
+    const typesByLevel = levels.map((l) => (l.objects ?? []).map((o) => o.type));
+
+    for (const types of typesByLevel) {
+      expect(types).not.toContain('enemy.walker');
+      expect(types).not.toContain('enemy.drone');
+    }
+
+    expect(typesByLevel[0]).toContain('enemy.skeleton');
+    expect(typesByLevel[1]).toContain('enemy.skeleton');
+    expect(typesByLevel[1]).toContain('enemy.flyer');
+    expect(typesByLevel[1]).toContain('enemy.bomber');
+    expect(typesByLevel[2]).toContain('enemy.flyer');
+    expect(typesByLevel[2]).toContain('enemy.bomber');
+
+    const nova = levels[1].objects?.find((o) => o.name === 'Nova');
+    expect(nova).toBeDefined();
+    expect(nova?.type).toBe('npc.keeper');
+    expect(nova?.x).toBe(5);
+    expect(nova?.y).toBe(14);
+
+    // Boss arena (x >= 44) in Level 3 has only Winter Knight (12 HP) and no stray enemies
+    const level3Objects = levels[2].objects ?? [];
+    const boss = level3Objects.find((o) => o.type === 'enemy.warden');
+    expect(boss?.hp).toBe(12);
+    const arenaEnemies = level3Objects.filter(
+      (o) => o.type.startsWith('enemy.') && o.type !== 'enemy.warden' && o.x >= 44,
+    );
+    expect(arenaEnemies).toHaveLength(0);
+  });
+
+  it('locks levels 2 and 3 by default and resets stale v1 saves', () => {
+    const map = new Map<string, string>();
+    map.set(
+      'decodify.save.v1',
+      JSON.stringify({ version: 1, unlocked: ['1-1', '1-2', '1-3'], best: {} }),
+    );
+    const save = new SaveManager({
+      getItem: (k) => map.get(k) ?? null,
+      setItem: (k, v) => void map.set(k, v),
+      removeItem: (k) => void map.delete(k),
+    });
+    expect(save.isUnlocked('1-1')).toBe(true);
+    expect(save.isUnlocked('1-2')).toBe(false);
+    expect(save.isUnlocked('1-3')).toBe(false);
+  });
+
+  it('re-locks levels 2 and 3 on run failure while preserving best records', () => {
+    const map = new Map<string, string>();
+    const save = new SaveManager({
+      getItem: (k) => map.get(k) ?? null,
+      setItem: (k, v) => void map.set(k, v),
+      removeItem: (k) => void map.delete(k),
+    });
+    save.unlock('1-2');
+    save.unlock('1-3');
+    save.recordBest('1-1', { coins: 5, score: 200, bestTimeMs: 18500 });
+
+    save.lockToFirstLevel();
+
+    expect(save.isUnlocked('1-1')).toBe(true);
+    expect(save.isUnlocked('1-2')).toBe(false);
+    expect(save.isUnlocked('1-3')).toBe(false);
+    expect(save.bestFor('1-1')?.bestTimeMs).toBe(18500);
+  });
+
+  it('tracks activeRunLevelId in memory for single-run progression without unlocking saves', () => {
+    gameState.startRun('1-1');
+    expect(gameState.activeRunLevelId).toBe('1-1');
+    gameState.startLevel('1-2', true);
+    expect(gameState.activeRunLevelId).toBe('1-2');
+    gameState.reset();
+    expect(gameState.activeRunLevelId).toBe('1-1');
   });
 });

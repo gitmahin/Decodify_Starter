@@ -133,20 +133,27 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('U unlocks all 3 stages and Digit3 enters boss level 1-3', async ({ page }) => {
+test('Levels 2 and 3 start locked and U unlocks all 3 levels for judging', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToTitle(page);
 
   await page.keyboard.press('Enter');
   await page.waitForTimeout(400);
-  await page.keyboard.press('KeyU');
-  await page.waitForTimeout(400);
 
-  const unlocked = await page.evaluate(() => {
+  const initialUnlocked = await page.evaluate(() => {
     const save = JSON.parse(localStorage.getItem('decodify.save.v1') ?? 'null');
     return save?.unlocked ?? [];
   });
-  expect(unlocked).toEqual(expect.arrayContaining(['1-1', '1-2', '1-3']));
+  expect(initialUnlocked).toEqual(['1-1']);
+
+  await page.keyboard.press('KeyU');
+  await page.waitForTimeout(400);
+
+  const judgeUnlocked = await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('decodify.save.v1') ?? 'null');
+    return save?.unlocked ?? [];
+  });
+  expect(judgeUnlocked).toEqual(expect.arrayContaining(['1-1', '1-2', '1-3']));
 
   await page.keyboard.press('Digit3');
   await page.waitForFunction(

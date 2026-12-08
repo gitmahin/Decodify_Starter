@@ -10,9 +10,10 @@ import { Npc } from '@/entities/Npc';
 import { PhaseGate } from '@/entities/PhaseGate';
 import { PhaseSwitch } from '@/entities/PhaseSwitch';
 import { Prism } from '@/entities/Prism';
+import { Bomber } from '@/entities/enemies/Bomber';
 import { Charger } from '@/entities/enemies/Charger';
-import { Drone } from '@/entities/enemies/Drone';
-import { Walker } from '@/entities/enemies/Walker';
+import { Flyer } from '@/entities/enemies/Flyer';
+import { Skeleton } from '@/entities/enemies/Skeleton';
 import { Warden } from '@/entities/enemies/Warden';
 
 /**
@@ -23,7 +24,8 @@ import { Warden } from '@/entities/enemies/Warden';
 
 registerEntity('coin', (scene, spec) => new Coin(scene, spec.x, spec.y));
 
-registerEntity('enemy.walker', (scene, spec) => new Walker(scene, spec.x, spec.y));
+registerEntity('enemy.skeleton', (scene, spec) => new Skeleton(scene, spec.x, spec.y));
+registerEntity('enemy.bomber', (scene, spec) => new Bomber(scene, spec.x, spec.y));
 
 registerEntity('goal', (scene, spec) => new Goal(scene, spec.x, spec.y));
 
@@ -79,8 +81,8 @@ registerEntity('pad.dash', (scene, spec) => {
   return new DashPad(scene, spec.x, spec.y, dir);
 });
 
-registerEntity('enemy.drone', (scene, spec) => {
-  return new Drone(scene, spec.x, spec.y, {
+registerEntity('enemy.flyer', (scene, spec) => {
+  return new Flyer(scene, spec.x, spec.y, {
     dx: spec.dx !== undefined ? Number(spec.dx) : undefined,
     dy: spec.dy !== undefined ? Number(spec.dy) : undefined,
     speed: spec.speed !== undefined ? Number(spec.speed) : undefined,

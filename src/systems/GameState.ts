@@ -57,6 +57,8 @@ class GameState {
   /** Total prisms collected across the run. */
   prisms = 0;
   currentLevelId = '';
+  /** Stage currently authorized in the active single run (allows 1-1 -> 1-2 -> 1-3 without unlocking Level Select). */
+  activeRunLevelId = '1-1';
 
   /** Active combo streak and timestamp of last combo event. */
   combo = 0;
@@ -81,6 +83,8 @@ class GameState {
   /** Boss state for HUD and Level 3 result screen. */
   bossActive = false;
   bossName: string = BOSS_DEFAULT_NAME;
+  bossHp = 12;
+  bossMaxHp = 12;
   bossParries = 0;
   bossMaxParries: number = BOSS_PARRY_PIPS;
   bossDefeated = false;
@@ -97,11 +101,13 @@ class GameState {
     this.kills = 0;
     this.parryCount = 0;
     this.checkpoint = null;
+    this.activeRunLevelId = levelId;
     this.startLevel(levelId, true);
   }
 
   /** Entering a new level keeps lives/score, resets per-level counters. */
   startLevel(levelId: string, resetCheckpoint = false): void {
+    this.activeRunLevelId = levelId;
     const switchingLevel = this.currentLevelId !== levelId;
     if (switchingLevel) {
       this.deathsOnLevel = 0;
@@ -156,10 +162,8 @@ class GameState {
   addCoin(bonus = 0): number {
     this.coins += 1;
     this.levelCoins += 1;
-    this.frostCells += 1;
     const total = this.addScore(10 + bonus, true);
     bus.emit('coins:changed', { coins: this.coins });
-    bus.emit('cells:changed', { cells: this.frostCells });
     return total;
   }
 
@@ -187,13 +191,15 @@ class GameState {
     bus.emit('parry:changed', { ready: this.parryReady, cooldownPct: this.parryCooldownPct });
   }
 
-  startBoss(name: string = BOSS_DEFAULT_NAME, maxParries: number = BOSS_PARRY_PIPS): void {
+  startBoss(name: string = BOSS_DEFAULT_NAME, maxHp = 12, maxParries: number = BOSS_PARRY_PIPS): void {
     this.bossActive = true;
     this.bossName = name;
+    this.bossHp = maxHp;
+    this.bossMaxHp = maxHp;
     this.bossParries = 0;
     this.bossMaxParries = maxParries;
     this.bossDefeated = false;
-    bus.emit('boss:started', { name, maxParries });
+    bus.emit('boss:started', { name, hp: maxHp, maxHp, maxParries });
   }
 
   recordBossParry(parries?: number, maxParries: number = this.bossMaxParries): void {
@@ -287,6 +293,7 @@ class GameState {
     this.bossMaxParries = BOSS_PARRY_PIPS;
     this.bossDefeated = false;
     this.currentLevelId = '';
+    this.activeRunLevelId = '1-1';
   }
 }
 

@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import {
   BOSS_DEFAULT_NAME,
-  BOSS_PARRY_PIPS,
   LEVEL_NAMES,
   MAX_PLAYER_MASKS,
   PIXEL_FONT,
@@ -9,8 +8,10 @@ import {
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { PALETTE, PALETTE_CSS } from '@/config/palette';
 import { bus } from '@/core/EventBus';
+import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
+import { BossHealthBar } from '@/ui/BossHealthBar';
 import { HUD_TEX, ensureHudTextures } from '@/ui/HudTextures';
 import { TouchControls } from '@/ui/TouchControls';
 
@@ -26,6 +27,7 @@ export class HudScene extends Phaser.Scene {
   private lastCrackedMasks = 0;
 
   private cellText!: Phaser.GameObjects.Text;
+  private coinText!: Phaser.GameObjects.Text;
   private parryIcon!: Phaser.GameObjects.Image;
   private parryArc!: Phaser.GameObjects.Graphics;
   private parryLabel!: Phaser.GameObjects.Text;
@@ -34,10 +36,9 @@ export class HudScene extends Phaser.Scene {
   private toast!: Phaser.GameObjects.Text;
   private deflectText!: Phaser.GameObjects.Text;
   private vignette!: Phaser.GameObjects.Image;
-
-  private bossContainer!: Phaser.GameObjects.Container;
-  private bossLabel!: Phaser.GameObjects.Text;
-  private bossPips: Phaser.GameObjects.Rectangle[] = [];
+  private bossBar!: BossHealthBar;
+  private bossBannerShown = false;
+  private toastHideTimer?: Phaser.Time.TimerEvent;
 
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
@@ -49,7 +50,7 @@ export class HudScene extends Phaser.Scene {
   private regCells?: number;
   private regParryReady?: boolean;
   private regParryPct?: number;
-  private regBossParries?: number;
+  private regBossHp?: number;
 
   constructor() {
     super(SCENES.HUD);
@@ -63,13 +64,13 @@ export class HudScene extends Phaser.Scene {
     ensureHudTextures(this);
 
     this.masks = [];
-    this.bossPips = [];
+    this.bossBannerShown = false;
     this.regHp = undefined;
     this.regMaxHp = undefined;
-    this.regCells = undefined;
+    this.regCells = this.registry.get('frostCells') as number | undefined;
     this.regParryReady = undefined;
     this.regParryPct = undefined;
-    this.regBossParries = undefined;
+    this.regBossHp = undefined;
 
     // Subtle dark navy top strip (low contrast, keeps gameplay clear)
     this.add
@@ -150,6 +151,23 @@ export class HudScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(DEPTH.hud);
 
+    // Coins counter (top-right, beside pause trigger)
+    this.add
+      .image(GAME.WIDTH - 136, 26, TEX.coin)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud);
+    this.coinText = this.add
+      .text(GAME.WIDTH - 116, 27, '0', {
+        fontFamily: PIXEL_FONT,
+        fontSize: '16px',
+        color: PALETTE_CSS.white,
+        stroke: PALETTE_CSS.navyDeep,
+        strokeThickness: 2,
+      })
+      .setOrigin(0, 0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud);
+
     // Pause trigger (top-right)
     this.add
       .text(GAME.WIDTH - 24, 28, '||', {
@@ -163,8 +181,8 @@ export class HudScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.pauseGame());
 
-    // 4. Boss fight only: boss parry bar with 3 pips (bottom-center above edge)
-    this.createBossBar();
+    // 4. Boss fight only: Winter Knight HUD life bar
+    this.bossBar = new BossHealthBar(this);
 
     // 5. Feedback: DEFLECT popup + red edge hit vignette
     this.deflectText = this.add
@@ -206,8 +224,11 @@ export class HudScene extends Phaser.Scene {
 
     this.refreshMasks(false);
     this.refreshCells();
+    this.refreshCoins();
     this.refreshParry();
-    this.refreshBossBar();
+    if (gameState.bossActive) {
+      this.bossBar.show(gameState.bossName, gameState.bossHp, gameState.bossMaxHp);
+    }
 
     this.unsubscribers.push(
       bus.on('lives:changed', () => this.refreshMasks(true)),
@@ -220,38 +241,44 @@ export class HudScene extends Phaser.Scene {
         this.flashHitVignette();
         this.refreshMasks(true);
       }),
-      bus.on('coins:changed', () => this.refreshCells()),
-      bus.on('cells:changed', () => this.refreshCells()),
+      bus.on('coins:changed', () => this.refreshCoins()),
+      bus.on('cells:changed', ({ cells }) => {
+        this.regCells = cells;
+        this.refreshCells();
+      }),
       bus.on('parry:changed', ({ ready, cooldownPct }) => {
         gameState.parryReady = ready;
         if (cooldownPct !== undefined) gameState.parryCooldownPct = cooldownPct;
         this.refreshParry();
       }),
       bus.on('parry:success', () => this.showDeflect()),
-      bus.on('boss:started', ({ name, maxParries }) => {
+      bus.on('boss:started', ({ name, hp, maxHp }) => {
         gameState.bossActive = true;
         gameState.bossName = name;
-        gameState.bossMaxParries = maxParries ?? BOSS_PARRY_PIPS;
-        this.refreshBossBar();
+        const max = maxHp ?? gameState.bossMaxHp;
+        const cur = hp ?? max;
+        gameState.bossHp = cur;
+        gameState.bossMaxHp = max;
+        this.bossBar.show(name, cur, max);
+        this.showBossHeadline();
       }),
-      bus.on('boss:parry', ({ parries, maxParries }) => {
-        gameState.bossActive = true;
-        gameState.bossParries = parries;
-        gameState.bossMaxParries = maxParries;
-        this.refreshBossBar();
+      bus.on('boss:telegraph', ({ active }) => {
+        this.bossBar.setTelegraphWarning(active);
       }),
       bus.on('boss:hit', ({ hp, maxHp, name }) => {
         gameState.bossActive = true;
         gameState.bossName = name || BOSS_DEFAULT_NAME;
-        // Mirror boss hits onto the 3-pip bar if Rime parry hook isn't driving it directly
-        const filled = Math.round(((maxHp - hp) / Math.max(1, maxHp)) * BOSS_PARRY_PIPS);
-        gameState.bossParries = Math.max(gameState.bossParries, filled);
-        this.refreshBossBar();
+        gameState.bossHp = hp;
+        gameState.bossMaxHp = maxHp;
+        this.bossBar.show(gameState.bossName, hp, maxHp);
+        this.bossBar.setHealth(hp, maxHp);
       }),
       bus.on('boss:defeated', () => {
-        gameState.bossParries = gameState.bossMaxParries;
+        gameState.bossHp = 0;
+        this.bossBar.setTelegraphWarning(false);
+        this.bossBar.setHealth(0, gameState.bossMaxHp);
         gameState.markBossDefeated();
-        this.refreshBossBar(true);
+        this.bossBar.hide(900);
       }),
       bus.on('toast', ({ text }) => {
         if (text) this.showToast(text);
@@ -270,6 +297,7 @@ export class HudScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.unsubscribers.forEach((off) => off());
       this.unsubscribers = [];
+      this.bossBar.destroy();
       this.touch?.destroy();
       this.touch = undefined;
     });
@@ -314,11 +342,16 @@ export class HudScene extends Phaser.Scene {
       this.refreshParry();
     }
 
-    const bossParries = this.registry.get('bossParries') as number | undefined;
-    if (typeof bossParries === 'number' && bossParries !== this.regBossParries) {
-      this.regBossParries = bossParries;
-      gameState.bossParries = bossParries;
-      this.refreshBossBar();
+    const bossHp = this.registry.get('bossHp') as number | undefined;
+    const bossMaxHp = this.registry.get('bossMaxHp') as number | undefined;
+    if (typeof bossHp === 'number' && bossHp !== this.regBossHp) {
+      this.regBossHp = bossHp;
+      const max = bossMaxHp ?? gameState.bossMaxHp;
+      gameState.bossHp = bossHp;
+      gameState.bossMaxHp = max;
+      if (gameState.bossActive) {
+        this.bossBar.setHealth(bossHp, max);
+      }
     }
   }
 
@@ -382,8 +415,12 @@ export class HudScene extends Phaser.Scene {
   }
 
   private refreshCells(): void {
-    const count = this.regCells ?? gameState.frostCells;
+    const count = gameState.frostCells;
     this.cellText.setText(`${count}`);
+  }
+
+  private refreshCoins(): void {
+    this.coinText.setText(`${gameState.coins}`);
   }
 
   private refreshParry(): void {
@@ -410,60 +447,53 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
-  private createBossBar(): void {
-    this.bossContainer = this.add
-      .container(GAME.WIDTH / 2, GAME.HEIGHT - 28)
+  private showBossHeadline(): void {
+    if (this.bossBannerShown) return;
+    this.bossBannerShown = true;
+
+    const bg = this.add
+      .rectangle(GAME.WIDTH / 2, 132, 320, 64, PALETTE.navyDeep, 0.9)
       .setScrollFactor(0)
-      .setDepth(DEPTH.hud);
+      .setDepth(DEPTH.hud + 4)
+      .setAlpha(0);
+    bg.setStrokeStyle(2, PALETTE.cyan, 0.95);
 
-    const frame = this.add
-      .rectangle(0, 0, 232, 32, PALETTE.navyDeep, 0.85)
-      .setStrokeStyle(2, PALETTE.dangerRed, 0.9);
+    const title = this.add
+      .text(GAME.WIDTH / 2, 124, 'BOSS', {
+        fontFamily: PIXEL_FONT,
+        fontSize: '32px',
+        color: PALETTE_CSS.white,
+        stroke: PALETTE_CSS.navyDeep,
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud + 5)
+      .setAlpha(0);
 
-    this.bossLabel = this.add
-      .text(0, -8, BOSS_DEFAULT_NAME.toUpperCase(), {
+    const sub = this.add
+      .text(GAME.WIDTH / 2, 150, BOSS_DEFAULT_NAME.toUpperCase(), {
         fontFamily: PIXEL_FONT,
         fontSize: '8px',
-        color: PALETTE_CSS.white,
+        color: PALETTE_CSS.cyan,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud + 5)
+      .setAlpha(0);
 
-    this.bossContainer.add([frame, this.bossLabel]);
-
-    for (let i = 0; i < BOSS_PARRY_PIPS; i++) {
-      const pipX = (i - 1) * 44;
-      const pip = this.add
-        .rectangle(pipX, 7, 34, 8, PALETTE.navyMid, 1)
-        .setStrokeStyle(1, PALETTE.iceBlueLight, 0.8);
-      this.bossPips.push(pip);
-      this.bossContainer.add(pip);
-    }
-
-    this.bossContainer.setVisible(false);
-  }
-
-  private refreshBossBar(keepBriefly = false): void {
-    if (!gameState.bossActive && !keepBriefly) {
-      this.bossContainer.setVisible(false);
-      return;
-    }
-
-    this.bossContainer.setVisible(true);
-    this.bossLabel.setText(gameState.bossName.toUpperCase());
-
-    this.bossPips.forEach((pip, idx) => {
-      const filled = idx < gameState.bossParries;
-      pip.setFillStyle(filled ? PALETTE.dangerRed : PALETTE.navyMid, 1);
-      pip.setStrokeStyle(1, filled ? PALETTE.white : PALETTE.iceBlueLight, filled ? 1 : 0.7);
+    this.tweens.add({
+      targets: [bg, title, sub],
+      alpha: 1,
+      duration: 180,
+      hold: 850,
+      yoyo: true,
+      onComplete: () => {
+        bg.destroy();
+        title.destroy();
+        sub.destroy();
+      },
     });
-
-    if (keepBriefly) {
-      this.time.delayedCall(900, () => {
-        if (this.bossContainer.active && !gameState.bossActive) {
-          this.bossContainer.setVisible(false);
-        }
-      });
-    }
   }
 
   /* ----------------------------------------------------------- feedback */
@@ -495,17 +525,18 @@ export class HudScene extends Phaser.Scene {
   }
 
   private showToast(text: string): void {
+    this.toastHideTimer?.remove(false);
     this.tweens.killTweensOf(this.toast);
     this.toast.setText(text).setAlpha(0);
 
     this.tweens.add({
       targets: this.toast,
       alpha: 1,
-      duration: 180,
+      duration: 140,
       onComplete: () => {
-        this.time.delayedCall(4200, () => {
+        this.toastHideTimer = this.time.delayedCall(1600, () => {
           if (!this.toast.active) return;
-          this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
+          this.tweens.add({ targets: this.toast, alpha: 0, duration: 240 });
         });
       },
     });

@@ -191,6 +191,20 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return true;
   }
 
+  /** Repositions the player at a safe spot after a spike/pit hit with brief invulnerability. */
+  recoverAt(x: number, y: number, time: number): void {
+    this.body.reset(x, y);
+    this.body.setVelocity(0, 0);
+    this.invulnUntil = time + TUNING.invulnMs;
+    this.refillAirAbilities();
+    this.play(PLAYER_ANIM.hurt, true);
+    audio.play('hurt');
+    this.setTint(0xffffff);
+    this.scene.time.delayedCall(140, () => {
+      if (this.active) this.clearTint();
+    });
+  }
+
   /** Death animation. The scene decides when to restart. */
   kill(): void {
     if (this.dead) return;

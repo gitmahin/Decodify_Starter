@@ -32,12 +32,12 @@ export function markAiSession(active: boolean): void {
 }
 
 const FALLBACK_HINTS: Record<string, string> = {
-  '1-1': 'Hold Jump longer for full height, and stomp purple walkers from above!',
+  '1-1': 'Hold Jump longer for full height, and slash or stomp Skeletons!',
   '1-2': 'Springs launch you high — press SHIFT mid-air to dash across wide gaps.',
-  '1-3': 'Hit the Phase Switch to unlock the barrier, and watch for the Charger windup!',
-  '2-1': 'Crumbling bridges fall after half a second. Chain double-jumps and drones!',
+  '1-3': 'Defeat the Winter Knight (3 hits!) in the Ice Cave to unlock the final exit!',
+  '2-1': 'Crumbling bridges fall after half a second. Chain double-jumps past Flyers!',
   '2-2': 'Dash Pads refill your air-dash and double-jump automatically!',
-  '2-3': 'Stomp the Signal Warden 3 times to unlock the Core Gate!',
+  '2-3': 'Stomp or parry the Winter Knight 3 times to unlock the Core Gate!',
 };
 
 /**
@@ -91,14 +91,14 @@ export function generateProceduralSector(seed: number, theme: ThemeName = 'cyber
       objects.push({ type: 'coin', x: mid, y: curY - 1 });
     }
 
-    // Add either a spring, spike, walker, or drone
+    // Add either a spring, spike, skeleton, or flyer
     const roll = rand();
     if (roll < 0.28 && platLen >= 7) {
       grid[curY - 1][curX + 1] = 'S';
     } else if (roll < 0.55 && platLen >= 7) {
-      objects.push({ type: 'enemy.walker', x: mid, y: curY - 1 });
+      objects.push({ type: 'enemy.skeleton', x: mid, y: curY - 1 });
     } else if (roll < 0.78) {
-      objects.push({ type: 'enemy.drone', x: mid, y: curY - 3, dx: 3, dy: 0.6 });
+      objects.push({ type: 'enemy.flyer', x: mid, y: curY - 3, dx: 3, dy: 0.6 });
     }
 
     // Place a midpoint checkpoint around the middle
@@ -159,7 +159,7 @@ Schema:
   "map": string[], // exactly 16 rows, each exactly 48 characters wide
   "objects": [
     { "type": "goal", "x": 45, "y": 13 },
-    { "type": "coin" | "prism" | "checkpoint" | "enemy.walker" | "enemy.drone" | "npc.keeper", "x": number, "y": number }
+    { "type": "coin" | "prism" | "checkpoint" | "enemy.skeleton" | "enemy.flyer" | "npc.keeper", "x": number, "y": number }
   ],
   "hint": string
 }

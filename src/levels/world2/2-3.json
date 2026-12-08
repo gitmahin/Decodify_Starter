@@ -56,7 +56,7 @@
     { "type": "enemy.charger", "x": 30, "y": 15 },
     { "type": "platform.crumble", "x": 37, "y": 15 },
     { "type": "platform.crumble", "x": 38, "y": 15 },
-    { "type": "enemy.drone", "x": 38, "y": 11, "dx": 3, "dy": 0.8 },
+    { "type": "enemy.flyer", "x": 38, "y": 11, "dx": 3, "dy": 0.8 },
     { "type": "checkpoint", "x": 44, "y": 15 },
     { "type": "heart", "x": 46, "y": 15 },
     { "type": "coin", "x": 50, "y": 9 },
