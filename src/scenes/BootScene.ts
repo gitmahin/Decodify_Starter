@@ -2,17 +2,15 @@ import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
 import { loadTuningOverrides } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
+import { PLAYER_SPEC } from '@/content/player';
 import { registerAnimations } from '@/core/animations';
+import { audio } from '@/core/audio';
 import { createBackground } from '@/core/background';
 import { createGameTextures } from '@/core/textures';
-import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
- * Nothing is drawn here — this scene exists so the rest of the game can assume
- * textures already exist. Animations are registered at the end of preload, so
- * custom spritesheets have loaded by then.
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -27,11 +25,7 @@ export class BootScene extends Phaser.Scene {
 }
 
 /**
- * Preload: the place to load external files.
- *
- * The starter has none, so this scene is instant. It is still here because
- * every workshop participant eventually adds a sprite, and this is where it
- * goes. See docs/CHARACTERS.md for the full draw → export → load walkthrough.
+ * Preload: registers animations after custom textures are ready.
  */
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -39,34 +33,10 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
-    // Ready-made examples live in public/assets/demo-*.png. Uncomment to try
-    // them before drawing your own (see docs/CHARACTERS.md).
-    // this.load.spritesheet('demo-hero', 'assets/demo-hero.png', {
-    //   frameWidth: 32,
-    //   frameHeight: 32,
-    // });
-    // this.load.image('demo-npc', 'assets/demo-npc.png');
-    // this.load.spritesheet('demo-enemy', 'assets/demo-enemy.png', {
-    //   frameWidth: 32,
-    //   frameHeight: 32,
-    // });
-    //
-    // Your hero: an 8-frame strip, 32×32 per frame (256×32 total).
-    // this.load.spritesheet('my-hero', 'assets/hero.png', {
-    //   frameWidth: 32,
-    //   frameHeight: 32,
-    // });
-    //
-    // NPC or single sprite: a 32×32 PNG with a transparent background.
-    // this.load.image('npc-smith', 'assets/npc-smith.png');
-    //
-    // Then point `PLAYER_SPEC.texture` (src/content/player.ts) or the level
-    // object's `"texture"` at the new key.
+    // External spritesheets or audio can also be queued here.
   }
 
   create(): void {
-    // Animations are registered *after* preload, so a custom hero sheet is
-    // guaranteed to exist when the animation frames are resolved.
     registerAnimations(this, PLAYER_SPEC);
     this.scene.start(SCENES.TITLE);
   }
@@ -81,70 +51,100 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('meadow');
+    const theme = resolveTheme('cyber');
     createBackground(this, theme, GAME.WIDTH);
 
     const centerX = GAME.WIDTH / 2;
 
     this.add
-      .text(centerX, 150, 'DECODIFY', {
+      .text(centerX, 138, 'DECODIFY', {
         fontFamily: GAME.FONT,
-        fontSize: '72px',
+        fontSize: '76px',
         fontStyle: 'bold',
         color: '#ffffff',
-        stroke: '#1b2430',
-        strokeThickness: 10,
+        stroke: '#0d1117',
+        strokeThickness: 12,
       })
       .setOrigin(0.5)
-      .setShadow(0, 6, '#00000055', 12);
+      .setShadow(0, 6, '#00f5d466', 16);
 
     this.add
-      .text(centerX, 214, 'a platformer starter kit', {
-        fontFamily: GAME.FONT,
-        fontSize: '20px',
-        color: '#eaf3ff',
+      .text(centerX, 202, 'SIGNAL & CIPHER EDITION', {
+        fontFamily: GAME.MONO,
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: '#00f5d4',
+        letterSpacing: 3,
       })
       .setOrigin(0.5);
 
-    const hero = this.add.sprite(centerX, 300, PLAYER_SPEC.texture, 0).setScale(3);
+    const hero = this.add.sprite(centerX, 286, PLAYER_SPEC.texture, 0).setScale(3.2);
     hero.play('player-run');
     this.tweens.add({
       targets: hero,
-      y: 284,
+      y: 268,
       duration: 420,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
 
-    this.add
-      .text(centerX, 392, 'Press ENTER or tap to play', {
+    const prompt = this.add
+      .text(centerX, 376, 'Press ENTER or tap to play', {
         fontFamily: GAME.FONT,
         fontSize: '24px',
+        fontStyle: 'bold',
         color: '#ffd166',
       })
       .setOrigin(0.5)
-      .setShadow(0, 3, '#00000066', 6);
+      .setShadow(0, 3, '#00000088', 6);
+
+    this.tweens.add({
+      targets: prompt,
+      alpha: 0.6,
+      duration: 700,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
 
     this.add
       .text(
         centerX,
-        444,
-        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning',
+        428,
+        'A/D or ← → move   ·   SPACE jump / double-jump   ·   SHIFT/X air-dash',
         {
           fontFamily: GAME.MONO,
-          fontSize: '13px',
+          fontSize: '12px',
           color: '#dbe7ff',
         },
       )
       .setOrigin(0.5);
 
+    this.add
+      .text(
+        centerX,
+        452,
+        'S/↓ drop-through   ·   M mute   ·   H AI hint   ·   ~ tuning   ·   ESC pause',
+        {
+          fontFamily: GAME.MONO,
+          fontSize: '12px',
+          color: '#9fb4cc',
+        },
+      )
+      .setOrigin(0.5);
+
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Workshop build 0.1   ·   R resets saved progress', {
-        fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: '#c9d6e8',
-      })
+      .text(
+        centerX,
+        GAME.HEIGHT - 24,
+        '2 Worlds · 6 Levels · Boss Battle · AI Forge   |   R resets saved progress',
+        {
+          fontFamily: GAME.MONO,
+          fontSize: '12px',
+          color: '#c9d6e8',
+        },
+      )
       .setOrigin(0.5);
 
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
@@ -154,6 +154,8 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private play(): void {
+    audio.unlock();
+    audio.play('uiSelect');
     this.scene.start(SCENES.LEVEL_SELECT);
   }
 
@@ -162,8 +164,11 @@ export class TitleScene extends Phaser.Scene {
       this.resetArmed = true;
       this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
       this.time.delayedCall(2500, () => {
+        if (!this.scene.isActive()) return;
         this.resetArmed = false;
-        this.footer.setText('Workshop build 0.1   ·   R resets saved progress').setColor('#c9d6e8');
+        this.footer
+          .setText('2 Worlds · 6 Levels · Boss Battle · AI Forge   |   R resets saved progress')
+          .setColor('#c9d6e8');
       });
       return;
     }

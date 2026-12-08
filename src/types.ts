@@ -49,22 +49,32 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'night' | 'frost' | 'cyber';
 
-/** Theme colours + which tile textures to draw. */
+/** Theme colours + optional atmospheric details. */
 export interface Theme {
   sky: number;
   hillFar: number;
   hillNear: number;
   cloud: number;
   accent: number;
+  starDensity?: number;
+  horizonGlow?: number;
+  musicMood?: 'bright' | 'mystery' | 'driving';
 }
 
 /** Payloads for the global event bus. Add your own events here. */
 export interface GameEvents {
   'coins:changed': { coins: number };
+  'prisms:changed': { prisms: number; levelPrisms: number };
   'lives:changed': { lives: number };
-  'score:changed': { score: number };
+  'score:changed': { score: number; combo: number };
+  'dash:changed': { ready: boolean };
+  'checkpoint:activated': { x: number; y: number };
+  'phase:toggled': { channel: string; active: boolean };
+  'boss:hit': { hp: number; maxHp: number; name: string };
+  'boss:defeated': { name: string };
+  'ai:status': { online: boolean; label: string };
   'level:started': {
     levelId: string;
     name: string;
@@ -72,8 +82,9 @@ export interface GameEvents {
     lives: number;
     coins: number;
     score: number;
+    prisms: number;
   };
-  'level:complete': { levelId: string; coins: number; score: number; lives: number };
+  'level:complete': { levelId: string; coins: number; score: number; lives: number; prisms: number; timeMs: number };
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
@@ -86,4 +97,7 @@ export interface RunResult {
   coins: number;
   score: number;
   lives: number;
+  prisms?: number;
+  timeMs?: number;
+  isNewBest?: boolean;
 }

@@ -1,22 +1,22 @@
 import { registerEntity } from '@/core/Registry';
+import { Checkpoint } from '@/entities/Checkpoint';
 import { Coin } from '@/entities/Coin';
+import { CrumblePlatform } from '@/entities/CrumblePlatform';
+import { DashPad, type DashPadDir } from '@/entities/DashPad';
 import { Goal } from '@/entities/Goal';
+import { HeartPickup } from '@/entities/HeartPickup';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { PhaseGate } from '@/entities/PhaseGate';
+import { PhaseSwitch } from '@/entities/PhaseSwitch';
+import { Prism } from '@/entities/Prism';
+import { Charger } from '@/entities/enemies/Charger';
+import { Drone } from '@/entities/enemies/Drone';
 import { Walker } from '@/entities/enemies/Walker';
+import { Warden } from '@/entities/enemies/Warden';
 
 /**
- * ┌──────────────────────────────────────────────────────────────────┐
- * │  YOUR GAME LIVES HERE                                            │
- * └──────────────────────────────────────────────────────────────────┘
- *
  * Every object in a level JSON is created by a factory registered below.
- * `"type": "coin"` in JSON -> the coin factory -> `new Coin(...)`.
- *
- * The built-ins are registered first. Add your own in the PARTICIPANT ZONE.
- *
- * The factory receives pixel coordinates (the level loader has already
- * converted the tile position for you).
  */
 
 /* ------------------------------------------------------------ built-ins */
@@ -39,47 +39,74 @@ registerEntity('npc.keeper', (scene, spec) => {
   return new Npc(scene, spec.x, spec.y, {
     name: String(spec.name ?? 'Keeper'),
     lines: Array.isArray(spec.lines) ? spec.lines.map(String) : [],
-    // Optional: `"texture": "npc-smith"` in level JSON after preloading
-    // `assets/npc-smith.png`. See docs/CHARACTERS.md.
     texture: typeof spec.texture === 'string' ? spec.texture : undefined,
   });
 });
 
-/* ------------------------------------------------- PARTICIPANT ZONE ___ */
+/* ---------------------------------------------------- custom cast & world */
 
-// TODO(workshop): register your NPC here (challenge 1).
-// TODO(workshop): register your enemy here (challenge 2).
-// TODO(workshop): register your collectible here (challenge 6).
-//
-// One line each. The walkthroughs are in docs/CHALLENGES.md.
-//
-// Pattern:
-//   import { MyThing } from '@/entities/MyThing';
-//   registerEntity('my.thing', (scene, spec) => new MyThing(scene, spec.x, spec.y));
+registerEntity('prism', (scene, spec) => new Prism(scene, spec.x, spec.y));
 
-/**
- * A second NPC type. Copy this pattern for your own characters.
- *
- *   import { Npc } from '@/entities/Npc';
- *
- *   registerEntity('npc.smith', (scene, spec) =>
- *     new Npc(scene, spec.x, spec.y, {
- *       name: 'Smith',
- *       lines: ['I fix things.', 'Mostly things I broke.'],
- *     }),
- *   );
- *
- * Then in any level JSON:
- *
- *   { "type": "npc.smith", "x": 12, "y": 13 }
- */
+registerEntity('heart', (scene, spec) => new HeartPickup(scene, spec.x, spec.y));
 
-/**
- * Your first enemy. Copy `Walker` (src/entities/enemies/Walker.ts) to a new
- * file, change how it moves, then register it here.
- *
- *   import { MySlime } from '@/entities/enemies/MySlime';
- *   registerEntity('enemy.slime', (scene, spec) => new MySlime(scene, spec.x, spec.y));
- */
+registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
 
-// Nothing else needed: importing this file runs the registrations.
+registerEntity('platform.crumble', (scene, spec) => new CrumblePlatform(scene, spec.x, spec.y));
+
+registerEntity('switch.phase', (scene, spec) => {
+  return new PhaseSwitch(
+    scene,
+    spec.x,
+    spec.y,
+    String(spec.channel ?? 'a'),
+    Boolean(spec.repeatable ?? false),
+  );
+});
+
+registerEntity('gate.phase', (scene, spec) => {
+  return new PhaseGate(
+    scene,
+    spec.x,
+    spec.y,
+    String(spec.channel ?? 'a'),
+    Boolean(spec.startOpen ?? false),
+  );
+});
+
+registerEntity('pad.dash', (scene, spec) => {
+  const rawDir = String(spec.dir ?? 'right');
+  const dir: DashPadDir = rawDir === 'left' || rawDir === 'up' ? rawDir : 'right';
+  return new DashPad(scene, spec.x, spec.y, dir);
+});
+
+registerEntity('enemy.drone', (scene, spec) => {
+  return new Drone(scene, spec.x, spec.y, {
+    dx: spec.dx !== undefined ? Number(spec.dx) : undefined,
+    dy: spec.dy !== undefined ? Number(spec.dy) : undefined,
+    speed: spec.speed !== undefined ? Number(spec.speed) : undefined,
+  });
+});
+
+registerEntity('enemy.charger', (scene, spec) => new Charger(scene, spec.x, spec.y));
+
+registerEntity('enemy.warden', (scene, spec) => {
+  return new Warden(scene, spec.x, spec.y, spec.hp !== undefined ? Number(spec.hp) : 3);
+});
+
+registerEntity('npc.byte', (scene, spec) => {
+  return new Npc(scene, spec.x, spec.y, {
+    name: String(spec.name ?? 'Byte'),
+    lines: Array.isArray(spec.lines)
+      ? spec.lines.map(String)
+      : ['Press SHIFT or X to dash mid-air!', 'You can wall-jump off vertical shafts too.'],
+  }).setTint(0x7ef2d0);
+});
+
+registerEntity('npc.wren', (scene, spec) => {
+  return new Npc(scene, spec.x, spec.y, {
+    name: String(spec.name ?? 'Wren'),
+    lines: Array.isArray(spec.lines)
+      ? spec.lines.map(String)
+      : ['Crumbling tiles reform after 3 seconds.', 'Keep your momentum flowing!'],
+  }).setTint(0xffc48a);
+});
