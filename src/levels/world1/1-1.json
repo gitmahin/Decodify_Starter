@@ -1,8 +1,8 @@
 {
   "id": "1-1",
   "world": 1,
-  "name": "First Steps",
-  "theme": "meadow",
+  "name": "Snow Forest",
+  "theme": "frost",
   "playerStart": {
     "x": 2,
     "y": 13

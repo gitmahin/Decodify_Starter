@@ -71,7 +71,8 @@ On Windows PowerShell, use `npm.cmd` if script execution is restricted. Open the
 
 ### Assets & Credits
 
-All sprites, tiles, backgrounds, and audio are generated procedurally at runtime via Canvas 2D (`src/core/textures.ts`, `src/core/background.ts`) and Web Audio API (`src/core/audio.ts`) — 100% original and license-clear.
+- **Font**: **Press Start 2P** by CodeMan38 (Google Fonts), licensed under the **SIL Open Font License 1.1 (OFL)**.
+- **Sprites, Backgrounds & Audio**: All game sprites, 3-layer parallax backgrounds (`src/core/BackgroundManager.ts`), HUD icons (`src/ui/HudTextures.ts`), and Web Audio SFX/music (`src/core/audio.ts`) are generated procedurally in code at runtime with zero external image or audio assets.
 
 ## Verification
 

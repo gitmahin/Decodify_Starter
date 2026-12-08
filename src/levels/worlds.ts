@@ -1,13 +1,12 @@
+import { LEVEL_COUNT } from '@/config/constants';
 import level11 from './world1/1-1.json';
 import level12 from './world1/1-2.json';
 import level13 from './world1/1-3.json';
-import level21 from './world2/2-1.json';
-import level22 from './world2/2-2.json';
-import level23 from './world2/2-3.json';
 import type { LevelDef } from '@/types';
 
 /**
- * All authored worlds and levels, plus runtime-registered levels (e.g. AI Forge).
+ * Exactly LEVEL_COUNT (3) authored levels: Snow Forest, Frozen Castle, Ice Cave.
+ * Runtime-registered levels (e.g. AI Forge) remain supported via registerLevel().
  */
 
 export interface World {
@@ -16,24 +15,17 @@ export interface World {
   levels: LevelDef[];
 }
 
+const CORE_LEVELS: LevelDef[] = [
+  level11 as unknown as LevelDef,
+  level12 as unknown as LevelDef,
+  level13 as unknown as LevelDef,
+].slice(0, LEVEL_COUNT);
+
 export const WORLDS: World[] = [
   {
     id: 1,
-    name: 'World 1 · Signal Meadow',
-    levels: [
-      level11 as unknown as LevelDef,
-      level12 as unknown as LevelDef,
-      level13 as unknown as LevelDef,
-    ],
-  },
-  {
-    id: 2,
-    name: 'World 2 · Cipher Citadel',
-    levels: [
-      level21 as unknown as LevelDef,
-      level22 as unknown as LevelDef,
-      level23 as unknown as LevelDef,
-    ],
+    name: 'Winter Realm',
+    levels: CORE_LEVELS,
   },
 ];
 

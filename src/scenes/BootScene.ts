@@ -1,16 +1,29 @@
 import Phaser from 'phaser';
-import { GAME, SCENES } from '@/config/game';
+import { PIXEL_FONT } from '@/config/constants';
+import { DEPTH, GAME, SCENES } from '@/config/game';
+import { PALETTE, PALETTE_CSS } from '@/config/palette';
 import { loadTuningOverrides } from '@/config/physics';
-import { resolveTheme } from '@/config/theme';
 import { PLAYER_SPEC } from '@/content/player';
 import { registerAnimations } from '@/core/animations';
 import { audio } from '@/core/audio';
-import { createBackground } from '@/core/background';
+import { BackgroundManager } from '@/core/BackgroundManager';
 import { createGameTextures } from '@/core/textures';
 import { save } from '@/systems/SaveManager';
+import { Button } from '@/ui/Button';
+import { ensureHudTextures } from '@/ui/HudTextures';
+
+async function loadPixelFont(): Promise<void> {
+  if (typeof document === 'undefined' || !('fonts' in document)) return;
+  try {
+    const timeout = new Promise<void>((resolve) => setTimeout(resolve, 1500));
+    await Promise.race([document.fonts.load('16px "Press Start 2P"').then(() => undefined), timeout]);
+  } catch {
+    // Fallback gracefully if font network fetch fails offline
+  }
+}
 
 /**
- * Boot: build the generated art and restore tuning, then move on.
+ * Boot: build generated textures and restore tuning, then move to Preload.
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -20,12 +33,13 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     loadTuningOverrides();
     createGameTextures(this);
+    ensureHudTextures(this);
     this.scene.start(SCENES.PRELOAD);
   }
 }
 
 /**
- * Preload: registers animations after custom textures are ready.
+ * Preload: registers animations and ensures Press Start 2P font is loaded before Title.
  */
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -36,124 +50,110 @@ export class PreloadScene extends Phaser.Scene {
     // External spritesheets or audio can also be queued here.
   }
 
-  create(): void {
+  async create(): Promise<void> {
     registerAnimations(this, PLAYER_SPEC);
+    await loadPixelFont();
+    if (!this.scene.isActive()) return;
     this.scene.start(SCENES.TITLE);
   }
 }
 
+// Identity: DECODIFY
 export class TitleScene extends Phaser.Scene {
   private resetArmed = false;
   private footer!: Phaser.GameObjects.Text;
+  private bg?: BackgroundManager;
 
   constructor() {
     super(SCENES.TITLE);
   }
 
   create(): void {
-    const theme = resolveTheme('cyber');
-    createBackground(this, theme, GAME.WIDTH);
+    this.resetArmed = false;
+    this.bg = new BackgroundManager(this);
+    this.bg.create(1);
 
     const centerX = GAME.WIDTH / 2;
 
+    // Exact title: "Decodify"
     this.add
-      .text(centerX, 138, 'DECODIFY', {
-        fontFamily: GAME.FONT,
-        fontSize: '76px',
-        fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#0d1117',
-        strokeThickness: 12,
+      .text(centerX, 104, 'Decodify', {
+        fontFamily: PIXEL_FONT,
+        fontSize: '48px',
+        color: PALETTE_CSS.white,
+        stroke: PALETTE_CSS.navyDeep,
+        strokeThickness: 8,
       })
       .setOrigin(0.5)
-      .setShadow(0, 6, '#00f5d466', 16);
+      .setDepth(DEPTH.overlay)
+      .setShadow(0, 4, PALETTE_CSS.cyan, 8);
 
+    // Small tagline below
     this.add
-      .text(centerX, 202, 'SIGNAL & CIPHER EDITION', {
-        fontFamily: GAME.MONO,
+      .text(centerX, 158, 'FROST & STEEL · HOLLOW WINTER', {
+        fontFamily: PIXEL_FONT,
         fontSize: '16px',
-        fontStyle: 'bold',
-        color: '#00f5d4',
-        letterSpacing: 3,
-      })
-      .setOrigin(0.5);
-
-    const hero = this.add.sprite(centerX, 286, PLAYER_SPEC.texture, 0).setScale(3.2);
-    hero.play('player-run');
-    this.tweens.add({
-      targets: hero,
-      y: 268,
-      duration: 420,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
-
-    const prompt = this.add
-      .text(centerX, 376, 'Press ENTER or tap to play', {
-        fontFamily: GAME.FONT,
-        fontSize: '24px',
-        fontStyle: 'bold',
-        color: '#ffd166',
+        color: PALETTE_CSS.cyan,
+        stroke: PALETTE_CSS.navyDeep,
+        strokeThickness: 4,
       })
       .setOrigin(0.5)
-      .setShadow(0, 3, '#00000088', 6);
+      .setDepth(DEPTH.overlay);
 
+    // Rime idle animation in background
+    const rime = this.add
+      .sprite(centerX, 246, PLAYER_SPEC.texture, 0)
+      .setScale(4)
+      .setDepth(DEPTH.player);
+    rime.play('player-idle');
     this.tweens.add({
-      targets: prompt,
-      alpha: 0.6,
-      duration: 700,
+      targets: rime,
+      y: 238,
+      duration: 900,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
 
-    this.add
-      .text(
-        centerX,
-        428,
-        'A/D or ← → move   ·   SPACE jump / double-jump   ·   SHIFT/X air-dash',
-        {
-          fontFamily: GAME.MONO,
-          fontSize: '12px',
-          color: '#dbe7ff',
-        },
-      )
-      .setOrigin(0.5);
+    // Pixel-style blue menu buttons with hover/press states
+    const playBtn = new Button(this, centerX, 344, 'PLAY', {
+      width: 288,
+      height: 48,
+      fontSize: '16px',
+      primary: true,
+      onClick: () => this.openLevelSelect(),
+    });
+    playBtn.setDepth(DEPTH.overlay);
 
-    this.add
-      .text(
-        centerX,
-        452,
-        'S/↓ drop-through   ·   M mute   ·   H AI hint   ·   ~ tuning   ·   ESC pause',
-        {
-          fontFamily: GAME.MONO,
-          fontSize: '12px',
-          color: '#9fb4cc',
-        },
-      )
-      .setOrigin(0.5);
+    const selectBtn = new Button(this, centerX, 404, 'LEVEL SELECT', {
+      width: 288,
+      height: 48,
+      fontSize: '16px',
+      onClick: () => this.openLevelSelect(),
+    });
+    selectBtn.setDepth(DEPTH.overlay);
 
     this.footer = this.add
-      .text(
-        centerX,
-        GAME.HEIGHT - 24,
-        '2 Worlds · 6 Levels · Boss Battle · AI Forge   |   R resets saved progress',
-        {
-          fontFamily: GAME.MONO,
-          fontSize: '12px',
-          color: '#c9d6e8',
-        },
-      )
-      .setOrigin(0.5);
+      .text(centerX, GAME.HEIGHT - 28, 'ENTER PLAY   ·   U LEVEL SELECT   ·   R RESET SAVE', {
+        fontFamily: PIXEL_FONT,
+        fontSize: '8px',
+        color: PALETTE_CSS.iceBlueLight,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
 
-    this.input.keyboard?.on('keydown-ENTER', () => this.play());
-    this.input.keyboard?.on('keydown-SPACE', () => this.play());
-    this.input.once('pointerdown', () => this.play());
+    this.input.keyboard?.on('keydown-ENTER', () => this.openLevelSelect());
+    this.input.keyboard?.on('keydown-SPACE', () => this.openLevelSelect());
+    this.input.keyboard?.on('keydown-U', () => this.openLevelSelect());
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
+
+    this.events.once('shutdown', () => {
+      this.bg?.destroy();
+      this.bg = undefined;
+    });
   }
 
-  private play(): void {
+  private openLevelSelect(): void {
     audio.unlock();
     audio.play('uiSelect');
     this.scene.start(SCENES.LEVEL_SELECT);
@@ -162,19 +162,19 @@ export class TitleScene extends Phaser.Scene {
   private resetProgress(): void {
     if (!this.resetArmed) {
       this.resetArmed = true;
-      this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
+      this.footer.setText('PRESS R AGAIN TO ERASE SAVE').setColor(PALETTE_CSS.dangerRed);
       this.time.delayedCall(2500, () => {
         if (!this.scene.isActive()) return;
         this.resetArmed = false;
         this.footer
-          .setText('2 Worlds · 6 Levels · Boss Battle · AI Forge   |   R resets saved progress')
-          .setColor('#c9d6e8');
+          .setText('ENTER PLAY   ·   U LEVEL SELECT   ·   R RESET SAVE')
+          .setColor(PALETTE_CSS.iceBlueLight);
       });
       return;
     }
 
     save.reset();
     this.resetArmed = false;
-    this.footer.setText('Progress erased.').setColor('#b7f0c8');
+    this.footer.setText('SAVE DATA CLEARED').setColor(PALETTE_CSS.cyan);
   }
 }
