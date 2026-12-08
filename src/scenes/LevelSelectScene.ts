@@ -53,7 +53,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     this.add
-      .text(GAME.WIDTH / 2, 102, 'CLEAR EACH STAGE TO UNLOCK THE NEXT', {
+      .text(GAME.WIDTH / 2, 102, 'ONE-RUN CHALLENGE · COMPLETE ALL 3 STAGES IN ONE RUN', {
         fontFamily: PIXEL_FONT,
         fontSize: '8px',
         color: PALETTE_CSS.iceBlueLight,
@@ -133,15 +133,15 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(0, -height / 2 + 28, `LEVEL ${index + 1}`, {
         fontFamily: PIXEL_FONT,
         fontSize: '8px',
-        color: unlocked ? PALETTE_CSS.cyan : PALETTE_CSS.iceBlueDark,
+        color: unlocked ? PALETTE_CSS.cyan : PALETTE_CSS.iceBlue,
       })
       .setOrigin(0.5);
 
     const nameText = this.add
-      .text(0, -24, title.toUpperCase(), {
+      .text(0, -16, title.toUpperCase(), {
         fontFamily: PIXEL_FONT,
         fontSize: '16px',
-        color: unlocked ? PALETTE_CSS.white : PALETTE_CSS.iceBlueDark,
+        color: unlocked ? PALETTE_CSS.white : PALETTE_CSS.iceBlueLight,
         align: 'center',
         lineSpacing: 8,
         wordWrap: { width: width - 24 },
@@ -149,16 +149,16 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const subText = this.add
-      .text(0, 18, subtitle, {
+      .text(0, 26, subtitle, {
         fontFamily: PIXEL_FONT,
         fontSize: '8px',
-        color: PALETTE_CSS.iceBlueLight,
+        color: unlocked ? PALETTE_CSS.iceBlueLight : PALETTE_CSS.iceBlueDark,
       })
       .setOrigin(0.5);
 
     const best = save.bestFor(level.id);
     const bestText = this.add
-      .text(0, 52, `BEST ${formatMs(best?.bestTimeMs)}`, {
+      .text(0, 56, unlocked ? `BEST ${formatMs(best?.bestTimeMs)}` : '', {
         fontFamily: PIXEL_FONT,
         fontSize: '8px',
         color: best?.bestTimeMs !== undefined ? PALETTE_CSS.white : PALETTE_CSS.iceBlueDark,
@@ -166,7 +166,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const statusBadge = this.add
-      .text(0, height / 2 - 26, unlocked ? 'UNLOCKED · PLAY' : 'LOCKED', {
+      .text(0, height / 2 - 26, unlocked ? 'PLAY' : 'LOCKED', {
         fontFamily: PIXEL_FONT,
         fontSize: '8px',
         color: unlocked ? PALETTE_CSS.cyan : PALETTE_CSS.dangerRed,

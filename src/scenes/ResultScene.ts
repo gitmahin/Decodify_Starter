@@ -6,6 +6,7 @@ import { audio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { getLevel, levelNumber, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
+import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
 import type { RunResult } from '@/types';
 
@@ -69,20 +70,29 @@ export class ResultScene extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setDepth(DEPTH.overlay);
+    } else if (!complete) {
+      this.add
+        .text(GAME.WIDTH / 2, 166, 'ONE RUN · RESTART FROM LEVEL 1', {
+          fontFamily: PIXEL_FONT,
+          fontSize: '8px',
+          color: PALETTE_CSS.iceBlueLight,
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
     }
 
     const timeStr = data.timeMs !== undefined ? `${(data.timeMs / 1000).toFixed(2)}s` : '--';
     const kills = data.kills ?? gameState.kills;
     const parries = data.parryCount ?? gameState.parryCount;
-    const cells = data.frostCells ?? data.coins ?? gameState.frostCells;
-    const deaths = data.deaths ?? gameState.deathsOnLevel;
+    const cells = data.frostCells ?? gameState.frostCells;
+    const hits = data.deaths ?? gameState.deathsOnLevel;
 
     const rows = [
       `KILLS          ${kills}`,
       `PARRY COUNT    ${parries}`,
       `FROST CELLS    ${cells}`,
       `TIME           ${timeStr}`,
-      `DEATHS         ${deaths}`,
+      `HITS TAKEN     ${hits}`,
     ];
 
     this.add
@@ -121,12 +131,12 @@ export class ResultScene extends Phaser.Scene {
         onClick: () => this.toTitle(),
       }).setDepth(DEPTH.overlay);
     } else {
-      new Button(this, GAME.WIDTH / 2, 376, 'Retry', {
+      new Button(this, GAME.WIDTH / 2, 376, 'Restart Run', {
         width: 288,
         height: 44,
         fontSize: '16px',
         primary: true,
-        onClick: () => this.retry(),
+        onClick: () => this.retryFromStart(),
       }).setDepth(DEPTH.overlay);
 
       new Button(this, GAME.WIDTH / 2, 432, 'Back to Title', {
@@ -142,8 +152,8 @@ export class ResultScene extends Phaser.Scene {
         GAME.WIDTH / 2,
         GAME.HEIGHT - 26,
         complete && next
-          ? 'ENTER NEXT LEVEL   ·   R RETRY   ·   U LEVEL SELECT   ·   ESC TITLE'
-          : 'ENTER CONTINUE   ·   R RETRY   ·   U LEVEL SELECT   ·   ESC TITLE',
+          ? 'ENTER NEXT LEVEL   ·   R RESTART RUN   ·   U LEVEL SELECT   ·   ESC TITLE'
+          : 'ENTER RESTART RUN   ·   R RESTART RUN   ·   U LEVEL SELECT   ·   ESC TITLE',
         {
           fontFamily: PIXEL_FONT,
           fontSize: '8px',
@@ -157,9 +167,9 @@ export class ResultScene extends Phaser.Scene {
       audio.play('uiSelect');
       if (complete && next) this.startNext(next.id);
       else if (complete) this.toTitle();
-      else this.retry();
+      else this.retryFromStart();
     });
-    this.input.keyboard?.on('keydown-R', () => this.retry());
+    this.input.keyboard?.on('keydown-R', () => this.retryFromStart());
     this.input.keyboard?.on('keydown-U', () => this.toSelect());
     this.input.keyboard?.on('keydown-ESC', () => this.toTitle());
   }
@@ -169,9 +179,11 @@ export class ResultScene extends Phaser.Scene {
     this.scene.start(SCENES.GAME, { levelId });
   }
 
-  private retry(): void {
-    gameState.startRun(this.result.levelId);
-    this.scene.start(SCENES.GAME, { levelId: this.result.levelId });
+  private retryFromStart(): void {
+    const firstId = '1-1';
+    save.lockToFirstLevel();
+    gameState.startRun(firstId);
+    this.scene.start(SCENES.GAME, { levelId: firstId });
   }
 
   private toSelect(): void {

@@ -4,7 +4,7 @@ import {
   requestNpcDialogue,
   shouldAutoEnrichNpc,
 } from '@/ai/decodifyAi';
-import { BOSS_DEFAULT_NAME, BOSS_PARRY_PIPS, LEVEL_COUNT } from '@/config/constants';
+import { LEVEL_COUNT } from '@/config/constants';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
@@ -26,6 +26,7 @@ import type { CrumblePlatform } from '@/entities/CrumblePlatform';
 import type { DashPad } from '@/entities/DashPad';
 import type { Enemy } from '@/entities/Enemy';
 import type { EnemyProjectile } from '@/entities/EnemyProjectile';
+import type { Warden } from '@/entities/enemies/Warden';
 import type { HeartPickup } from '@/entities/HeartPickup';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
@@ -74,6 +75,7 @@ export class GameScene extends Phaser.Scene {
   private finished = false;
   private dying = false;
   private levelStartX = 0;
+  private lastSafePos = { x: 0, y: 0 };
   private tuning?: TuningPanel;
   private bg?: BackgroundManager;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
@@ -86,7 +88,9 @@ export class GameScene extends Phaser.Scene {
   create(data: GameSceneData): void {
     const levelId = data.levelId ?? gameState.currentLevelId;
     const def = getLevel(levelId);
-    if (!def) {
+    const allowedInRun =
+      def && (def.id === '1-1' || save.isUnlocked(def.id) || gameState.activeRunLevelId === def.id);
+    if (!def || !allowedInRun) {
       this.scene.start(SCENES.LEVEL_SELECT);
       return;
     }
@@ -130,24 +134,18 @@ export class GameScene extends Phaser.Scene {
     this.levelStartX = levelSpawn.x;
     const cp = gameState.checkpoint;
     const spawn = cp && cp.levelId === def.id ? { x: cp.x, y: cp.y } : levelSpawn;
+    this.lastSafePos = { x: spawn.x, y: spawn.y };
     this.player = createPlayer(this, spawn.x, spawn.y);
 
     this.setupCamera();
     this.setupCollisions();
 
-    // Expose initial UI hooks via registry & detect boss encounter
+    // Expose initial UI hooks via registry
     this.registry.set('frostCells', gameState.frostCells);
     this.registry.set('parryReady', gameState.parryReady);
     this.registry.set('parryCooldownPct', gameState.parryCooldownPct);
-    this.registry.set('bossParries', gameState.bossParries);
-    this.registry.set('bossMaxParries', gameState.bossMaxParries);
-
-    const hasBoss =
-      def.id === '1-3' ||
-      (def.objects ?? []).some((obj) => obj.type === 'enemy.warden' || obj.type === 'boss');
-    if (hasBoss) {
-      gameState.startBoss(BOSS_DEFAULT_NAME, BOSS_PARRY_PIPS);
-    }
+    this.registry.set('bossHp', gameState.bossHp);
+    this.registry.set('bossMaxHp', gameState.bossMaxHp);
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
     this.scene.launch(SCENES.HUD, { levelId: def.id });
@@ -167,8 +165,10 @@ export class GameScene extends Phaser.Scene {
     this.bindKeys();
     this.wireAudioUnlock();
     this.startAiEnrichment();
+    this.events.on('boss:player-dead', this.onBossPlayerDead);
 
     this.events.once('shutdown', () => {
+      this.events.off('boss:player-dead', this.onBossPlayerDead);
       resetHitStop(this);
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
@@ -190,10 +190,14 @@ export class GameScene extends Phaser.Scene {
 
     gameState.tickTime(delta);
     this.player.update(time, delta);
+    this.updateLastSafePos();
+    this.checkParryProjectiles(time);
     this.carryRiders();
     this.checkPassedCheckpoints();
 
-    if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+    if (this.player.y > this.level.heightPx + 120) {
+      this.recoverFromHazard(true, this.player.x);
+    }
   }
 
   /* ------------------------------------------------------------- setup */
@@ -253,8 +257,9 @@ export class GameScene extends Phaser.Scene {
       this.handleProjectileEnemy(enemyObj as Enemy, projObj as EnemyProjectile);
     });
 
-    this.physics.add.overlap(this.player, this.groups.hazards, () => {
-      this.killPlayer();
+    this.physics.add.overlap(this.player, this.groups.hazards, (_p, hazardObj) => {
+      const hz = hazardObj as Phaser.GameObjects.Sprite;
+      this.recoverFromHazard(false, hz.x);
     });
 
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
@@ -350,6 +355,8 @@ export class GameScene extends Phaser.Scene {
     const isPrism = Boolean((coin as Prism).isPrism);
     if (isPrism) {
       const awarded = gameState.addPrism(100);
+      gameState.addFrostCell(1);
+      this.registry.set('frostCells', gameState.frostCells);
       audio.play('prism');
       this.burst(coin.x, coin.y, 0x00f5d4, 14);
       floatingText(this, coin.x, coin.y - 12, `+${awarded} PRISM!`, '#00f5d4', '14px');
@@ -447,6 +454,9 @@ export class GameScene extends Phaser.Scene {
     const cipher = player as CipherPlayer;
     if (typeof cipher.isParryActive === 'function' && cipher.isParryActive(this.time.now)) {
       cipher.triggerParryClash(enemy);
+      if (typeof (enemy as Warden).onParried === 'function') {
+        (enemy as Warden).onParried(this.time.now);
+      }
       if ('bossName' in enemy) {
         gameState.recordBossParry();
       }
@@ -462,6 +472,23 @@ export class GameScene extends Phaser.Scene {
     if (!alive) this.gameOver();
   }
 
+  private checkParryProjectiles(time: number): void {
+    const cipher = this.player as CipherPlayer;
+    if (typeof cipher.isParryActive !== 'function' || !cipher.isParryActive(time)) return;
+
+    for (const child of this.groups.projectiles.getChildren()) {
+      const proj = child as EnemyProjectile;
+      if (!proj.active || proj.reflected) continue;
+      const dx = proj.x - cipher.x;
+      const dy = Math.abs(proj.y - cipher.y);
+      const inFront = cipher.direction >= 0 ? dx >= -14 && dx <= 34 : dx <= 14 && dx >= -34;
+      if (inFront && dy <= 28) {
+        cipher.triggerParryClash();
+        proj.reflect();
+      }
+    }
+  }
+
   private handleProjectilePlayer(proj: EnemyProjectile): void {
     if (!proj.active || proj.reflected || this.player.dead) return;
 
@@ -471,6 +498,8 @@ export class GameScene extends Phaser.Scene {
       proj.reflect();
       return;
     }
+
+    if (this.player.isInvulnerable(this.time.now)) return;
 
     proj.shatter();
     if (!this.player.hurt(proj.x, this.time.now)) return;
@@ -512,24 +541,75 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------- state */
 
-  private killPlayer(): void {
-    if (this.dying || this.finished) return;
-    this.dying = true;
+  private isNearHazard(x: number, y: number): boolean {
+    for (const child of this.groups.hazards.getChildren()) {
+      const hz = child as Phaser.GameObjects.Image;
+      if (Math.abs(hz.x - x) < 28 && Math.abs(hz.y - y) < 28) return true;
+    }
+    return false;
+  }
 
-    this.player.kill();
+  private updateLastSafePos(): void {
+    if (!this.player.body.blocked.down) return;
+    const footY = this.player.body.bottom + 4;
+    const px = this.player.x;
+    if (
+      this.level.isSolidAt(px - 10, footY) &&
+      this.level.isSolidAt(px + 10, footY) &&
+      !this.isNearHazard(px, this.player.y)
+    ) {
+      this.lastSafePos = { x: px, y: this.player.y };
+    }
+  }
+
+  private findLeftSafeSpot(hazardX: number): { x: number; y: number } {
+    const safe = { ...this.lastSafePos };
+    // Ensure respawn lands to the left side of the spike/hole whenever valid solid ground exists there
+    if (safe.x >= hazardX - 18) {
+      const footY = safe.y + 18;
+      for (let shift = 24; shift <= 96; shift += 16) {
+        const candX = safe.x - shift;
+        if (candX <= 16) break;
+        if (
+          this.level.isSolidAt(candX - 8, footY) &&
+          this.level.isSolidAt(candX + 8, footY) &&
+          !this.isNearHazard(candX, safe.y)
+        ) {
+          return { x: candX, y: safe.y };
+        }
+      }
+    }
+    return safe;
+  }
+
+  private recoverFromHazard(fromPit: boolean, hazardX: number): void {
+    if (this.dying || this.finished) return;
+    if (!fromPit && this.player.isInvulnerable(this.time.now)) return;
+
     const alive = gameState.loseLife();
     bus.emit('player:damaged', { hp: gameState.lives, maxHp: 3 });
-    shakeCamera(this, 160, 0.01);
+    shakeCamera(this, 140, 0.008);
 
-    this.time.delayedCall(780, () => {
-      if (alive) this.scene.restart({ levelId: this.levelDef.id });
-      else this.gameOver();
-    });
+    if (!alive) {
+      this.dying = true;
+      this.player.kill();
+      this.time.delayedCall(780, () => this.gameOver());
+      return;
+    }
+
+    const safe = this.findLeftSafeSpot(hazardX);
+    this.player.recoverAt(safe.x, safe.y, this.time.now);
+    this.burst(safe.x, safe.y, 0x9ec8eb, 10);
   }
+
+  private onBossPlayerDead = (): void => {
+    this.gameOver();
+  };
 
   private gameOver(): void {
     if (this.finished) return;
     gameState.clearCheckpoint();
+    save.lockToFirstLevel();
     this.time.delayedCall(120, () => this.finishRun('gameover'));
   }
 
@@ -557,7 +637,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     const next = nextLevel(this.levelDef.id);
-    if (next) save.unlock(next.id);
+    if (next) gameState.activeRunLevelId = next.id;
     gameState.clearCheckpoint();
 
     bus.emit('level:complete', {

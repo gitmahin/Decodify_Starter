@@ -59,7 +59,7 @@
     { "type": "pad.dash", "x": 42, "y": 15, "dir": "up" },
     { "type": "switch.phase", "x": 50, "y": 4, "channel": "a" },
     { "type": "heart", "x": 52, "y": 4 },
-    { "type": "enemy.drone", "x": 50, "y": 11, "dx": 4, "dy": 0.7 },
+    { "type": "enemy.flyer", "x": 50, "y": 11, "dx": 4, "dy": 0.7 },
     { "type": "enemy.charger", "x": 53, "y": 15 },
     { "type": "platform.moving", "x": 57, "y": 14, "dx": 4, "dy": 0, "speed": 100 },
     { "type": "gate.phase", "x": 65, "y": 13, "channel": "a" },

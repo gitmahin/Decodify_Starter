@@ -5,6 +5,7 @@ import { PALETTE, PALETTE_CSS } from '@/config/palette';
 import { audio } from '@/core/audio';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
+import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
 
 /**
@@ -141,12 +142,14 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private restart(): void {
-    gameState.clearCheckpoint();
+    const firstId = '1-1';
+    save.lockToFirstLevel();
+    gameState.startRun(firstId);
     const manager = this.scene.manager;
     manager.stop(SCENES.PAUSE);
     manager.stop(SCENES.HUD);
     manager.stop(SCENES.GAME);
-    manager.start(SCENES.GAME, { levelId: this.levelId });
+    manager.start(SCENES.GAME, { levelId: firstId });
   }
 
   private toLevelSelect(): void {

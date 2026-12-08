@@ -1,61 +1,49 @@
-import Phaser from 'phaser';
-import { DEPTH, GAME } from '@/config/game';
+import { BOSS_DEFAULT_NAME } from '@/config/constants';
 import { audio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { shakeCamera } from '@/core/juice';
 import { TEX } from '@/core/textures';
 import { Enemy } from '@/entities/Enemy';
-import { EnemyProjectile } from '@/entities/EnemyProjectile';
+import { BossAttacks } from '@/entities/enemies/BossAttacks';
+import { BossVisuals } from '@/entities/enemies/BossVisuals';
+import { gameState } from '@/systems/GameState';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
- * The Decoded Core Boss: 3-HP Warden mech that patrols, leaps toward the
- * player, enrages at low HP, and unlocks `"boss"` PhaseGates when defeated.
+ * Winter Knight (Level 3 Ice Cave Boss):
+ * Uses the procedurally generated Hooded Knight sheet (baked-in sword),
+ * BossVisuals (blade glow, foot mist, tween-faked states, ice shatter death),
+ * and unlocks `"boss"` PhaseGates on defeat.
  */
 export class Warden extends Enemy {
-  readonly bossName = 'Signal Warden';
-  private dir = -1;
-  private nextJumpAt = 0;
-  private shotAlternator = 0;
-  private hpBarBg: Phaser.GameObjects.Rectangle;
-  private hpBarFill: Phaser.GameObjects.Rectangle;
-  private nameLabel: Phaser.GameObjects.Text;
+  readonly bossName = BOSS_DEFAULT_NAME;
+  visuals: BossVisuals;
+  private attacks: BossAttacks;
 
-  constructor(scene: GameScene, x: number, y: number, hp = 3) {
-    super(scene, x, y - 8, TEX.warden, 0);
+  private dir = -1;
+  private engaged = false;
+
+  constructor(scene: GameScene, x: number, y: number, hp = 12) {
+    super(scene, x, y - 10, TEX.warden, 0);
     this.hp = hp;
     this.maxHp = hp;
-    this.speed = 85;
-    this.points = 1000;
+    this.speed = 68;
+    this.points = 1500;
 
     scene.groups.enemies.add(this);
-    this.body.setSize(38, 40);
-    this.body.setOffset(5, 8);
-    this.play('warden-pulse');
+    this.body.setSize(30, 50);
+    this.body.setOffset(17, 10);
 
-    this.hpBarBg = scene.add
-      .rectangle(x, y - 40, 52, 7, 0x0f172a, 0.9)
-      .setStrokeStyle(1, 0xffffff, 0.4)
-      .setDepth(DEPTH.effects);
-    this.hpBarFill = scene.add
-      .rectangle(x - 24, y - 40, 48, 4, 0xef476f, 1)
-      .setOrigin(0, 0.5)
-      .setDepth(DEPTH.effects + 1);
-    this.nameLabel = scene.add
-      .text(x, y - 50, 'WARDEN', {
-        fontFamily: GAME.MONO,
-        fontSize: '10px',
-        color: '#ffd166',
-        stroke: '#0d1117',
-        strokeThickness: 3,
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.effects + 1);
+    this.visuals = new BossVisuals(scene, this);
+    this.visuals.playIdle();
+    this.attacks = new BossAttacks(scene, this);
+
+    scene.registry.set('bossHp', this.hp);
+    scene.registry.set('bossMaxHp', this.maxHp);
 
     this.once('destroy', () => {
-      this.hpBarBg.destroy();
-      this.hpBarFill.destroy();
-      this.nameLabel.destroy();
+      this.attacks.destroy();
+      this.visuals.destroy();
     });
   }
 
@@ -64,65 +52,79 @@ export class Warden extends Enemy {
     const player = gameScene.player;
     const level = gameScene.level;
 
+    // Trigger boss fight intro, life bar, and boss theme when player enters arena
+    if (!this.engaged && player && !player.dead && Math.abs(player.x - this.x) < 420) {
+      this.engaged = true;
+      gameState.startBoss(this.bossName, this.maxHp);
+      audio.startMusic('driving');
+    }
+
     if (this.body.blocked.left) this.dir = 1;
     if (this.body.blocked.right) this.dir = -1;
 
     if (level && this.body.blocked.down) {
-      const aheadX = this.x + this.dir * (this.body.halfWidth + 6);
+      const aheadX = this.x + this.dir * (this.body.halfWidth + 8);
       const footY = this.body.bottom + 4;
       if (!level.isSolidAt(aheadX, footY)) this.dir *= -1;
     }
 
-    const enraged = this.hp === 1 ? 1.45 : this.hp === 2 ? 1.2 : 1;
-    this.setVelocityX(this.dir * this.speed * enraged);
-
-    if (this.body.blocked.down && time >= this.nextJumpAt) {
-      this.nextJumpAt = time + (this.hp === 1 ? 1300 : 1900);
-      if (player && !player.dead && Math.abs(player.x - this.x) < 380) {
-        this.dir = player.x >= this.x ? 1 : -1;
-        this.setVelocityY(-440);
-      }
+    if (this.engaged && this.attacks.update(time)) {
+      this.visuals.update(time, this.body.velocity.x);
+      return;
     }
 
-    this.setFlipX(this.dir > 0);
-    this.hpBarBg.setPosition(this.x, this.y - 34);
-    this.hpBarFill.setPosition(this.x - 24, this.y - 34);
-    this.hpBarFill.width = Math.max(0, (48 * this.hp) / this.maxHp);
-    this.nameLabel.setPosition(this.x, this.y - 45);
-
-    // Boss ranged attack: alternates fast knife & aimed flare (plus extra flare when enraged)
-    if (player && !player.dead) {
-      const kind = this.shotAlternator % 2 === 0 ? 'knife' : 'flare';
-      const cooldown = this.hp === 1 ? 1450 : 1900;
-      if (this.tryFireAtPlayer(time, kind, 420, 240, cooldown, -4)) {
-        this.shotAlternator += 1;
-        if (this.hp === 1 && gameScene.groups?.projectiles) {
-          new EnemyProjectile(
-            gameScene,
-            this.x + (player.x >= this.x ? 12 : -12),
-            this.y - 14,
-            'flare',
-            player.x,
-            player.y - 44,
-          );
-        }
+    if (player && !player.dead && this.engaged) {
+      const dx = player.x - this.x;
+      if (Math.abs(dx) > 48) {
+        this.dir = dx >= 0 ? 1 : -1;
+        this.setVelocityX(this.dir * this.speed);
+        this.visuals.playWalk();
+      } else {
+        this.setVelocityX(0);
+        this.visuals.playIdle();
       }
+    } else {
+      this.setVelocityX(0);
+      this.visuals.playIdle();
     }
+
+    // Sprite is drawn facing right (+1); flipX = true faces left (-1)
+    this.setFlipX(this.dir < 0);
+    this.visuals.update(time, this.body.velocity.x);
+  }
+
+  onParried(time: number): void {
+    this.attacks.onParried(time);
   }
 
   protected override onDamaged(_time: number): void {
-    super.onDamaged(_time);
+    this.visuals.playHitFlash();
     audio.play('bossHit');
     shakeCamera(this.scene, 140, 0.008);
-    this.setVelocityY(-240);
+    this.scene.registry.set('bossHp', this.hp);
     bus.emit('boss:hit', { hp: this.hp, maxHp: this.maxHp, name: this.bossName });
   }
 
   override kill(): void {
     if (!this.alive) return;
+    this.alive = false;
+    this.body.checkCollision.none = true;
+    this.body.setVelocity(0, 0);
+    this.body.setAllowGravity(false);
+
     audio.play('bossHit');
     shakeCamera(this.scene, 260, 0.014);
+    this.scene.registry.set('bossHp', 0);
     bus.emit('boss:defeated', { name: this.bossName });
-    super.kill();
+
+    this.attacks.destroy();
+    this.visuals.playDeathShatter();
+    this.scene.tweens.add({
+      targets: this,
+      alpha: 0,
+      duration: 500,
+      delay: 300,
+      onComplete: () => this.destroy(),
+    });
   }
 }

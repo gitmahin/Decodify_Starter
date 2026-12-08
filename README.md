@@ -24,7 +24,8 @@ On Windows PowerShell, use `npm.cmd` if script execution is restricted. Open the
 | Pause / Restart / Accessibility | `Esc` or `P` |
 | Toggle Audio Mute | `M` |
 | Request AI / Tactical Hint | `H` |
-| Unlock all levels (Level Select) | `U` |
+| Open Level Select (Title/Pause/Result) | `U` |
+| Unlock all levels for judging (Level Select) | `U` |
 | Live Physics Tuning Panel | `~` (backtick) |
 | Erase saved progress (Title screen) | `R` twice |
 
@@ -72,8 +73,19 @@ On Windows PowerShell, use `npm.cmd` if script execution is restricted. Open the
 ### Assets & Credits
 
 - **Character Inspiration**: **Hooded Assassin by gaurisomesh (itch.io)** (`https://gaurisomesh.itch.io/hooded-assassin`) — free to use for personal and commercial projects per the creator's itch.io page; adapted into a black-and-ice-blue palette with procedural sword/attack/parry/dash overlays in `src/core/textures.ts` and `src/content/player.ts`.
+- **Boss Inspiration**: **"Hooded Knight" by ozanoyunbozan (itch.io)** (`https://ozanoyunbozan.itch.io/pixel-art-hooded-knight`) — commercial use OK, no resale per creator's license; adapted procedurally as the 12-HP **Winter Knight** boss in `src/core/textures.ts`, `src/entities/enemies/BossVisuals.ts`, and `src/entities/enemies/BossAttacks.ts`.
 - **Font**: **Press Start 2P** by CodeMan38 (Google Fonts), licensed under the **SIL Open Font License 1.1 (OFL)**.
 - **Sprites, Backgrounds & Audio**: All game sprites, 3-layer parallax backgrounds (`src/core/BackgroundManager.ts`), HUD icons (`src/ui/HudTextures.ts`), and Web Audio SFX/music (`src/core/audio.ts`) are generated procedurally in code at runtime with zero external image or audio assets.
+
+### Testing the Winter Knight Boss (Level 3: Ice Cave)
+
+1. From Title, press **`Enter`** (or **`U`**) to open Level Select. Only **Snow Forest** (`1-1`) is unlocked initially; press **`U`** on Level Select to unlock all 3 stages immediately for judging (`save.unlockAll()`), then press **`3`** to enter **Ice Cave**.
+2. **Offline AI Fallback (`H`)**: Stop the `/llm/v1` endpoint (or run with no `.env.local`) and press **`H`** during gameplay — `requestAdaptiveHint` catches network/HTTP failures cleanly and displays deterministic per-stage tactical tips with zero crashes or stalls.
+2. Cross the cavern to the checkpoint (`x: 44`); only **Winter Knight** guards the boss arena. Stepping within range displays the **`BOSS`** headline banner, starts the boss music, and reveals the **Winter Knight** HUD life bar.
+3. **Sword Melee Attack**: stand within close range (~130px); Winter Knight leans back with a red `!` telegraph then lunges with a white-cyan slash arc. Press **`R`** right as he strikes to parry/stagger him.
+4. **Snow Firing**: stay at mid/far range; Winter Knight raises his blade, charges cyan glow at the tip, and fires a 3-shot (Phase 1) or 5-shot (<= 50% HP Phase 2) snow fan. Press **`R`** to parry/destroy projectiles with a cyan spark.
+5. **Crystal Shard Ground Attack**: red warning cracks appear on solid floor beneath you with a short rumble before ice crystal shards erupt upward in a wave.
+6. **Life Bar & Defeat**: hit Winter Knight with **`E`** (sword) or stomps to watch the ice-blue fill drop and the white lag-bar trail down. At 0 HP he plays his death animation with ice-shatter particles, unlocks the boss gate, and reaching the goal displays **`Winter Knight defeated`** on the Result screen.
 
 ## Verification
 

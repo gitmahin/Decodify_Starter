@@ -18,10 +18,10 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
 
   create(
     scene,
-    'walker-walk',
+    'skeleton-walk',
     [
-      { key: TEX.walker, frame: 0 },
-      { key: TEX.walker, frame: 1 },
+      { key: TEX.skeleton, frame: 0 },
+      { key: TEX.skeleton, frame: 1 },
     ],
     6,
     -1,
@@ -29,12 +29,23 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
 
   create(
     scene,
-    'drone-hover',
+    'flyer-flap',
     [
-      { key: TEX.drone, frame: 0 },
-      { key: TEX.drone, frame: 1 },
+      { key: TEX.flyer, frame: 0 },
+      { key: TEX.flyer, frame: 1 },
     ],
-    14,
+    10,
+    -1,
+  );
+
+  create(
+    scene,
+    'bomber-walk',
+    [
+      { key: TEX.bomber, frame: 0 },
+      { key: TEX.bomber, frame: 1 },
+    ],
+    5,
     -1,
   );
 
@@ -51,13 +62,37 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
 
   create(
     scene,
-    'warden-pulse',
+    'warden-idle',
     [
       { key: TEX.warden, frame: 0 },
       { key: TEX.warden, frame: 1 },
     ],
-    5,
+    3,
     -1,
+  );
+
+  create(
+    scene,
+    'warden-walk',
+    [
+      { key: TEX.warden, frame: 2 },
+      { key: TEX.warden, frame: 3 },
+    ],
+    6,
+    -1,
+  );
+
+  create(scene, 'warden-hit', [{ key: TEX.warden, frame: 4 }], 1, 0);
+
+  create(
+    scene,
+    'warden-death',
+    [
+      { key: TEX.warden, frame: 5 },
+      { key: TEX.warden, frame: 6 },
+    ],
+    4,
+    0,
   );
 }
 

@@ -3,20 +3,18 @@ import { Enemy } from '@/entities/Enemy';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
- * The simplest enemy: walks, turns at walls, turns at ledges.
- *
- * It queries the level's solid grid instead of raycasting, which is cheap and
- * easy to reason about. Copy this class to make your own patrol enemy.
+ * Ground Skeleton enemy (replaces Walker): patrols platforms, turns at walls
+ * and ledges, matches the original 24x26 hitbox, and lobs snowballs at Rime.
  */
-export class Walker extends Enemy {
+export class Skeleton extends Enemy {
   private dir = -1;
 
   constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, TEX.walker, 0);
+    super(scene, x, y, TEX.skeleton, 0);
     this.body.setSize(24, 26);
     this.body.setOffset(4, 6);
     this.speed = 62;
-    this.play('walker-walk');
+    this.play('skeleton-walk');
     scene.groups.enemies.add(this);
   }
 
@@ -24,7 +22,6 @@ export class Walker extends Enemy {
     if (this.body.blocked.left) this.dir = 1;
     if (this.body.blocked.right) this.dir = -1;
 
-    // Look one body-width ahead, at foot level. No floor there? Turn around.
     const level = (this.scene as GameScene).level;
     if (level) {
       const aheadX = this.x + this.dir * (this.body.halfWidth + 4);
@@ -35,7 +32,6 @@ export class Walker extends Enemy {
     this.setVelocityX(this.dir * this.speed);
     this.setFlipX(this.dir > 0);
 
-    // Lob a snowball when facing/near the player
     const player = (this.scene as GameScene).player;
     if (player && Math.sign(player.x - this.x) === this.dir) {
       this.tryFireAtPlayer(time, 'snowball', 280, 80, 2400, -4);

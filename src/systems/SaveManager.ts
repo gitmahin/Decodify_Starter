@@ -15,7 +15,7 @@ export interface BestEntry {
 }
 
 export interface SaveData {
-  version: 1;
+  version: 2;
   /** Level ids the player may enter. */
   unlocked: string[];
   /** Personal bests per level id. */
@@ -25,7 +25,7 @@ export interface SaveData {
 const DEFAULT_UNLOCKED = ['1-1'];
 
 function defaultSave(): SaveData {
-  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {} };
+  return { version: 2, unlocked: [...DEFAULT_UNLOCKED], best: {} };
 }
 
 function detectStorage(): StorageLike | null {
@@ -63,9 +63,9 @@ export class SaveManager {
   }
 
   private migrate(raw: Partial<SaveData>): SaveData {
-    if (raw.version !== 1) return defaultSave();
+    if ((raw as { version?: number }).version !== 2) return defaultSave();
     return {
-      version: 1,
+      version: 2,
       unlocked:
         Array.isArray(raw.unlocked) && raw.unlocked.length > 0
           ? [...new Set([...DEFAULT_UNLOCKED, ...raw.unlocked])]
@@ -98,6 +98,12 @@ export class SaveManager {
   unlock(levelId: string): void {
     if (this.isUnlocked(levelId)) return;
     this.data.unlocked.push(levelId);
+    this.persist();
+  }
+
+  /** Re-locks Stages 2 and 3 on run failure (preserves personal bests). */
+  lockToFirstLevel(): void {
+    this.data.unlocked = [...DEFAULT_UNLOCKED];
     this.persist();
   }
 
