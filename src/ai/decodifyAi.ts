@@ -33,7 +33,7 @@ export function markAiSession(active: boolean): void {
 
 const FALLBACK_HINTS: Record<string, string> = {
   '1-1': 'Hold Jump longer for full height, and stomp purple walkers from above!',
-  '1-2': 'Springs launch you high — press SHIFT or X mid-air to dash across wide gaps.',
+  '1-2': 'Springs launch you high — press SHIFT mid-air to dash across wide gaps.',
   '1-3': 'Hit the Phase Switch to unlock the barrier, and watch for the Charger windup!',
   '2-1': 'Crumbling bridges fall after half a second. Chain double-jumps and drones!',
   '2-2': 'Dash Pads refill your air-dash and double-jump automatically!',
@@ -122,7 +122,7 @@ export function generateProceduralSector(seed: number, theme: ThemeName = 'cyber
     name: 'Forge-Bot',
     lines: [
       `Sector #${seed} synthesized!`,
-      'Press SHIFT or X to air-dash over wide gaps.',
+      'Press SHIFT to air-dash over wide gaps.',
       'Reach the beacon at the end to clear this sector.',
     ],
   });
@@ -143,7 +143,7 @@ export function generateProceduralSector(seed: number, theme: ThemeName = 'cyber
     },
     map: grid.map((row) => row.join('')),
     objects,
-    hint: `Procedural Sector #${seed}: Air-dash (SHIFT/X) & double-jump to reach the goal!`,
+    hint: `Procedural Sector #${seed}: Air-dash (SHIFT) & double-jump to reach the goal!`,
   };
 }
 
@@ -234,7 +234,7 @@ export async function requestNpcDialogue(
   const lines = await askLines(
     `You are ${npcName}, a friendly guide in the 2D platformer "Decodify".
 The player is in level "${level.name}" (theme: ${level.theme ?? 'meadow'}).
-Write 3 short, punchy lines (max 11 words each) hinting at movement (double-jump, Shift/X air-dash) or level hazards.
+Write 3 short, punchy lines (max 11 words each) hinting at movement (double-jump, Shift air-dash, E attack, R parry) or level hazards.
 No quotes, no numbering, one line per sentence.`,
     { temperature: 0.7 },
   );
@@ -258,7 +258,7 @@ export async function requestAdaptiveHint(
   lives: number,
 ): Promise<AiHintResult> {
   const reply = await ask(
-    `Give one concise tip (max 15 words) for a player in Decodify level "${level.name}" (theme: ${level.theme ?? 'meadow'}). They have ${lives} lives left and ${deathsOnLevel} deaths here. Mention double-jump, air-dash (Shift/X), or stomping if helpful.`,
+    `Give one concise tip (max 15 words) for a player in Decodify level "${level.name}" (theme: ${level.theme ?? 'meadow'}). They have ${lives} lives left and ${deathsOnLevel} deaths here. Mention double-jump, air-dash (Shift), or sword parry (R) if helpful.`,
     { temperature: 0.6 },
   );
 
@@ -272,6 +272,6 @@ export async function requestAdaptiveHint(
   const fallback =
     FALLBACK_HINTS[level.id] ??
     level.hint ??
-    'Use Double-Jump + Air-Dash (SHIFT/X) to cross wide hazards safely!';
+    'Use Double-Jump + Air-Dash (SHIFT) to cross wide hazards safely!';
   return { text: fallback, source: 'fallback' };
 }

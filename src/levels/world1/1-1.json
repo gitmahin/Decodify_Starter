@@ -13,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Move: A/D or Arrows · Jump/Double-Jump: Space/W · Air-Dash: Shift/X · Stomp enemies!",
+  "hint": "Move: A/D · Jump: Space · Attack: E · Parry: R · Dash: Shift",
   "map": [
     "................................................................",
     "................................................................",
@@ -41,7 +41,7 @@
       "name": "Ada",
       "lines": [
         "Welcome to Decodify! Hold Jump longer to leap higher.",
-        "Tap Jump again mid-air to Double-Jump, or Shift/X to Air-Dash!",
+        "Press E to slash with your blade, R to parry, and Shift to dash!",
         "Look for glowing Cyan Prisms up high for bonus points."
       ]
     },

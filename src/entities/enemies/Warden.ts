@@ -5,6 +5,7 @@ import { bus } from '@/core/EventBus';
 import { shakeCamera } from '@/core/juice';
 import { TEX } from '@/core/textures';
 import { Enemy } from '@/entities/Enemy';
+import { EnemyProjectile } from '@/entities/EnemyProjectile';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
@@ -15,6 +16,7 @@ export class Warden extends Enemy {
   readonly bossName = 'Signal Warden';
   private dir = -1;
   private nextJumpAt = 0;
+  private shotAlternator = 0;
   private hpBarBg: Phaser.GameObjects.Rectangle;
   private hpBarFill: Phaser.GameObjects.Rectangle;
   private nameLabel: Phaser.GameObjects.Text;
@@ -87,6 +89,25 @@ export class Warden extends Enemy {
     this.hpBarFill.setPosition(this.x - 24, this.y - 34);
     this.hpBarFill.width = Math.max(0, (48 * this.hp) / this.maxHp);
     this.nameLabel.setPosition(this.x, this.y - 45);
+
+    // Boss ranged attack: alternates fast knife & aimed flare (plus extra flare when enraged)
+    if (player && !player.dead) {
+      const kind = this.shotAlternator % 2 === 0 ? 'knife' : 'flare';
+      const cooldown = this.hp === 1 ? 1450 : 1900;
+      if (this.tryFireAtPlayer(time, kind, 420, 240, cooldown, -4)) {
+        this.shotAlternator += 1;
+        if (this.hp === 1 && gameScene.groups?.projectiles) {
+          new EnemyProjectile(
+            gameScene,
+            this.x + (player.x >= this.x ? 12 : -12),
+            this.y - 14,
+            'flare',
+            player.x,
+            player.y - 44,
+          );
+        }
+      }
+    }
   }
 
   protected override onDamaged(_time: number): void {

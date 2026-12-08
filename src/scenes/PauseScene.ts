@@ -8,7 +8,7 @@ import { input } from '@/systems/InputManager';
 import { Button } from '@/ui/Button';
 
 /**
- * Pause overlay with controls reference (X attack, C parry, Shift dash)
+ * Pause overlay with controls reference (E attack, R parry, Shift dash)
  * plus Resume / Restart / Quit buttons.
  */
 export class PauseScene extends Phaser.Scene {
@@ -57,8 +57,8 @@ export class PauseScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     const controls = [
-      'X        ATTACK',
-      'C        PARRY',
+      'E        ATTACK',
+      'R        PARRY',
       'SHIFT    DASH',
       'A / D    MOVE',
       'SPACE    JUMP',

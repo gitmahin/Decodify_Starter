@@ -4,6 +4,7 @@ import { PALETTE } from '@/config/palette';
 import { bus } from '@/core/EventBus';
 import { allLevels, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
+import { input } from '@/systems/InputManager';
 
 describe('constants, levels, palette, and UI hooks', () => {
   beforeEach(() => {
@@ -55,5 +56,15 @@ describe('constants, levels, palette, and UI hooks', () => {
       'bossStart:Winter Knight',
       'bossParry:1/3',
     ]);
+  });
+
+  it('exposes attack, parry, and dash intents cleanly on InputManager', () => {
+    input.clearTransient();
+    expect(input.consumeAttack()).toBe(false);
+    expect(input.consumeParry()).toBe(false);
+    expect(input.consumeDash()).toBe(false);
+    input.setTouch('dash', true);
+    expect(input.consumeDash()).toBe(true);
+    expect(input.consumeDash()).toBe(false);
   });
 });

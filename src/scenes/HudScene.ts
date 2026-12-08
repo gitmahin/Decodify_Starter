@@ -118,7 +118,7 @@ export class HudScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(DEPTH.hud + 1);
     this.parryLabel = this.add
-      .text(parryX + 18, parryY + 1, 'C', {
+      .text(parryX + 18, parryY + 1, 'R', {
         fontFamily: PIXEL_FONT,
         fontSize: '8px',
         color: PALETTE_CSS.cyan,

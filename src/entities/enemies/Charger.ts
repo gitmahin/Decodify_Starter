@@ -58,6 +58,8 @@ export class Charger extends Enemy {
           this.setVelocityX(0);
           this.setTint(0xfde047);
           this.showAlert();
+        } else if (Math.abs(dx) <= 340 && dy < 96) {
+          this.tryFireAtPlayer(time, 'knife', 340, 96, 2100, -2);
         }
       }
     } else if (this.mode === 'windup') {

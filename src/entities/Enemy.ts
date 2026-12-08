@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
+import { EnemyProjectile, type ProjectileKind } from '@/entities/EnemyProjectile';
+import type { GameScene } from '@/scenes/GameScene';
 
 /**
  * Base class for anything the player can stomp.
@@ -17,6 +19,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   hp = 1;
   maxHp = 1;
   protected hitInvulnUntil = 0;
+  protected nextShotAt = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number, texture: string, frame = 0) {
     super(scene, x, y, texture, frame);
@@ -56,6 +59,33 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.scene.time.delayedCall(140, () => {
       if (this.active) this.clearTint();
     });
+  }
+
+  /**
+   * Shared ranged-attack helper for enemies: spawns a projectile if cooldown
+   * has elapsed and the player is alive and within range.
+   */
+  protected tryFireAtPlayer(
+    time: number,
+    kind: ProjectileKind,
+    rangeX: number,
+    rangeY: number,
+    cooldownMs: number,
+    offsetY = 0,
+  ): boolean {
+    if (!this.alive || time < this.nextShotAt) return false;
+    const gameScene = this.scene as GameScene;
+    const player = gameScene.player;
+    if (!player || player.dead || !gameScene.groups?.projectiles) return false;
+
+    const dx = player.x - this.x;
+    const dy = player.y - this.y;
+    if (Math.abs(dx) > rangeX || Math.abs(dy) > rangeY) return false;
+
+    this.nextShotAt = time + cooldownMs;
+    const spawnX = this.x + (dx >= 0 ? 12 : -12);
+    new EnemyProjectile(gameScene, spawnX, this.y + offsetY, kind, player.x, player.y);
+    return true;
   }
 
   /** Stomped: flatten, fade, then remove. */

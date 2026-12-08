@@ -13,6 +13,7 @@ export const PLAYER_ANIM = {
   jump: 'player-jump',
   fall: 'player-fall',
   hurt: 'player-hurt',
+  death: 'player-death',
 } as const;
 
 /**
@@ -198,14 +199,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.checkCollision.none = true;
     this.body.setVelocity(0, -260);
     this.body.setAllowGravity(true);
-    this.play(PLAYER_ANIM.hurt, true);
-    this.setTint(0xff6b6b);
+    this.play(PLAYER_ANIM.death, true);
     this.scene.tweens.add({
       targets: this,
       alpha: 0,
-      y: this.y - 48,
-      duration: 550,
-      delay: 120,
+      duration: 500,
+      delay: 260,
     });
   }
 }

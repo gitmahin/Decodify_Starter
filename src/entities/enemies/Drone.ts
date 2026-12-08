@@ -36,7 +36,7 @@ export class Drone extends Enemy {
     this.play('drone-hover');
   }
 
-  protected tick(_time: number, delta: number): void {
+  protected tick(time: number, delta: number): void {
     this.phase += (delta / 1000) * this.speed;
     const targetX = this.anchorX + Math.sin(this.phase) * (this.rangeX / 2);
     const targetY = this.anchorY + Math.cos(this.phase * 1.6) * (this.rangeY / 2);
@@ -45,5 +45,8 @@ export class Drone extends Enemy {
     const vy = (targetY - this.y) * 6;
     this.setVelocity(vx, vy);
     this.setFlipX(vx > 0);
+
+    // Fire an aimed flare orb at the player
+    this.tryFireAtPlayer(time, 'flare', 320, 220, 2300, 4);
   }
 }

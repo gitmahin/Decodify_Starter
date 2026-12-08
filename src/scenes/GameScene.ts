@@ -25,6 +25,7 @@ import type { Coin } from '@/entities/Coin';
 import type { CrumblePlatform } from '@/entities/CrumblePlatform';
 import type { DashPad } from '@/entities/DashPad';
 import type { Enemy } from '@/entities/Enemy';
+import type { EnemyProjectile } from '@/entities/EnemyProjectile';
 import type { HeartPickup } from '@/entities/HeartPickup';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
@@ -44,6 +45,7 @@ export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
   pickups: Phaser.Physics.Arcade.Group;
   enemies: Phaser.Physics.Arcade.Group;
+  projectiles: Phaser.Physics.Arcade.Group;
   npcs: Phaser.Physics.Arcade.StaticGroup;
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
@@ -109,6 +111,7 @@ export class GameScene extends Phaser.Scene {
       coins: this.physics.add.group({ allowGravity: false }),
       pickups: this.physics.add.group({ allowGravity: false }),
       enemies: this.physics.add.group(),
+      projectiles: this.physics.add.group({ allowGravity: false }),
       npcs: this.physics.add.staticGroup(),
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
@@ -238,6 +241,18 @@ export class GameScene extends Phaser.Scene {
       this.handleEnemy(object as Enemy);
     });
 
+    this.physics.add.collider(this.groups.projectiles, this.level.solids, (proj) => {
+      (proj as EnemyProjectile).shatter();
+    });
+
+    this.physics.add.overlap(this.player, this.groups.projectiles, (_p, object) => {
+      this.handleProjectilePlayer(object as EnemyProjectile);
+    });
+
+    this.physics.add.overlap(this.groups.enemies, this.groups.projectiles, (enemyObj, projObj) => {
+      this.handleProjectileEnemy(enemyObj as Enemy, projObj as EnemyProjectile);
+    });
+
     this.physics.add.overlap(this.player, this.groups.hazards, () => {
       this.killPlayer();
     });
@@ -272,12 +287,6 @@ export class GameScene extends Phaser.Scene {
   private bindKeys(): void {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
-    this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) {
-        gameState.clearCheckpoint();
-        this.scene.restart({ levelId: this.levelDef.id });
-      }
-    });
     this.input.keyboard?.on('keydown-M', () => {
       const muted = audio.toggleMute();
       bus.emit('toast', { text: muted ? 'Audio muted (M)' : 'Audio unmuted (M)' });
@@ -435,6 +444,15 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    const cipher = player as CipherPlayer;
+    if (typeof cipher.isParryActive === 'function' && cipher.isParryActive(this.time.now)) {
+      cipher.triggerParryClash(enemy);
+      if ('bossName' in enemy) {
+        gameState.recordBossParry();
+      }
+      return;
+    }
+
     if (!player.hurt(enemy.x, this.time.now)) return;
     this.burst(player.x, player.y, 0xff6b6b, 7);
     shakeCamera(this, 110, 0.006);
@@ -442,6 +460,46 @@ export class GameScene extends Phaser.Scene {
     const alive = gameState.loseLife();
     bus.emit('player:damaged', { hp: gameState.lives, maxHp: 3 });
     if (!alive) this.gameOver();
+  }
+
+  private handleProjectilePlayer(proj: EnemyProjectile): void {
+    if (!proj.active || proj.reflected || this.player.dead) return;
+
+    const cipher = this.player as CipherPlayer;
+    if (typeof cipher.isParryActive === 'function' && cipher.isParryActive(this.time.now)) {
+      cipher.triggerParryClash();
+      proj.reflect();
+      return;
+    }
+
+    proj.shatter();
+    if (!this.player.hurt(proj.x, this.time.now)) return;
+    this.burst(this.player.x, this.player.y, 0xef3340, 7);
+    shakeCamera(this, 110, 0.006);
+    hitStop(this, 55, 0.08);
+    const alive = gameState.loseLife();
+    bus.emit('player:damaged', { hp: gameState.lives, maxHp: 3 });
+    if (!alive) this.gameOver();
+  }
+
+  private handleProjectileEnemy(enemy: Enemy, proj: EnemyProjectile): void {
+    if (!proj.active || !proj.reflected || !enemy.alive) return;
+
+    const res = enemy.stompHit(this.time.now);
+    proj.shatter();
+    if (!res.accepted) return;
+
+    if ('bossName' in enemy) {
+      gameState.recordBossParry();
+    }
+    audio.play('stomp');
+    hitStop(this, 50, 0.08);
+    shakeCamera(this, 90, 0.0045);
+    if (res.defeated) {
+      gameState.addKill();
+      const awarded = gameState.addScore(enemy.points, true);
+      floatingText(this, enemy.x, enemy.y - 16, `+${awarded}`, '#00e5ff', '14px');
+    }
   }
 
   private handleSpring(spring: Spring): void {
